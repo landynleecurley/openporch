@@ -167,3 +167,25 @@ export function isAutomatic(header: (key: string) => string | undefined, from: s
     /^(no-?_?reply|do-?_?not-?_?reply|mailer-daemon|postmaster|bounces?|notifications?|alerts?)\b/i.test(from)
   );
 }
+
+const pick = (names: [RegExp, string][], text: string) => names.find(([is]) => is.test(text))?.[1] ?? '';
+
+/** "Safari on iPhone", from what a browser says about itself. Most of them also claim to be the others, so the order matters. */
+export function deviceName(agent: string): string {
+  const browser = pick([
+    [/\bEdg/, 'Edge'], [/\bOPR\//, 'Opera'], [/SamsungBrowser/, 'Samsung Internet'], [/Firefox|FxiOS/, 'Firefox'], [/Chrome|CriOS/, 'Chrome'], [/Safari/, 'Safari'],
+  ], agent) || 'A browser';
+  const system = pick([
+    [/iPhone/, 'iPhone'], [/iPad/, 'iPad'], [/Android/, 'Android'], [/CrOS/, 'Chromebook'], [/Macintosh/, 'Mac'], [/Windows/, 'Windows'], [/Linux/, 'Linux'],
+  ], agent);
+  return system ? `${browser} on ${system}` : browser;
+}
+
+/** An address or a whole domain that mail can be refused from, written like "@example.com". Null when it's neither. */
+export function readSender(typed: string): string | null {
+  const text = typed.trim().toLowerCase();
+  if (text.length > 320) return null;
+  if (EMAIL_RE.test(text) && !text.startsWith('*')) return text;
+  const domain = text.replace(/^(https?:\/\/|\*?@)/, '').replace(/\/.*$/, '');
+  return EMAIL_RE.test(`a@${domain}`) ? `@${domain}` : null;
+}

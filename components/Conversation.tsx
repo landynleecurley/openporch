@@ -83,9 +83,10 @@ export function Conversation({ thread, messages, draft, back, newer, older }: {
 
   const everything = (open: boolean) => { setAll({ open }); setWhole(true); };
   const buttons = 'max-md:flex-1 max-md:px-2';
+  const toAll = <Button type="button" variant={mail.prefs.replyAll ? 'default' : 'outline'} className={buttons} data-key="a" onClick={() => void reply(last, 'all')}><ReplyAll />Reply all</Button>;
 
   return (
-    <article data-convo className="@container min-h-0 min-w-0 overflow-y-auto print:overflow-visible">
+    <article data-convo data-next={older ?? newer} className="@container min-h-0 min-w-0 overflow-y-auto print:overflow-visible">
       <div className="flex min-h-full flex-col">
         <div data-convo-bar className="sticky top-0 z-10 flex h-14 shrink-0 items-center border-b bg-background px-2 md:px-4 print:hidden">
           <Tool asChild label="Back to the list" keys="u" className="md:hidden"><Link href={back}><ArrowLeft /></Link></Tool>
@@ -145,8 +146,9 @@ export function Conversation({ thread, messages, draft, back, newer, older }: {
         {!writing && (
           <div className="sticky bottom-0 border-t bg-background pb-(--bar) md:static md:border-0 md:pb-12 print:hidden">
             <div className="mx-auto flex max-w-3xl gap-2 px-4 py-2.5 md:px-7 md:py-0">
-              <Button type="button" className={buttons} data-key="r" onClick={() => void reply(last, 'reply')}><Reply />Reply</Button>
-              {hasOthers && <Button type="button" variant="outline" className={buttons} data-key="a" onClick={() => void reply(last, 'all')}><ReplyAll />Reply all</Button>}
+              {hasOthers && mail.prefs.replyAll && toAll}
+              <Button type="button" variant={hasOthers && mail.prefs.replyAll ? 'outline' : 'default'} className={buttons} data-key="r" onClick={() => void reply(last, 'reply')}><Reply />Reply</Button>
+              {hasOthers && !mail.prefs.replyAll && toAll}
               <Button type="button" variant="outline" className={buttons} data-key="f" onClick={() => void reply(messages.at(-1)!, 'forward')}><Forward />Forward</Button>
             </div>
           </div>

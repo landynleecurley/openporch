@@ -27,6 +27,7 @@ A full mail app, with keyboard shortcuts for most of it (press `?`).
 - **Finding:** search words, such as `from:ann has:attachment before:2026/01/31`, or a form that writes them for you. Filters use the same words to label, archive, star or delete new mail.
 - **Writing:** formatting, pictures, attachments, drafts that save themselves, signatures, templates, undo send, scheduled send and vacation replies.
 - **Several addresses:** see them together, or one at a time. `/mail/inbox` is everything, and `/mail/u/0/inbox` is your first address.
+- **Settings with a search:** change your password or authenticator app, see and sign out devices, edit filters and templates, block a sender or a whole domain, check that each domain is set up right, and download all your mail as one `.mbox` file.
 - **On any screen:** light and dark, phone to desktop. You can add it to your phone's home screen, and it can open email links from other sites.
 
 Not included: video calls, chat, file storage, AI writing, spam detection that learns, confidential mode, and working offline.
@@ -75,14 +76,7 @@ The email token and the authenticator key are encrypted with `SETTINGS_KEY` befo
 
 ## Updating
 
-Get the new code and add anything new to the database, then deploy:
-
-```bash
-npx vercel env pull .env.local
-npm run db:setup
-```
-
-The second command only adds what's missing, so your mail stays. If `workers/inbound.js` changed, paste it into your Worker again and check that it still has its Cron Trigger.
+Get the new code and deploy. The app adds what's new to its database by itself the first time it needs it, and your mail stays. If `workers/inbound.js` changed, paste it into your Worker again and check that it still has its Cron Trigger.
 
 ## Offer a demo
 

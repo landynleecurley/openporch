@@ -2,7 +2,7 @@
 
 import { useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { ChevronDown, EllipsisVertical, MailMinus, Paperclip, Reply, ShieldAlert } from 'lucide-react';
+import { ChevronDown, EllipsisVertical, MailMinus, Paperclip, Reply, ReplyAll, ShieldAlert } from 'lucide-react';
 import { blockSenderAction, unsubscribeAction } from '@/app/actions';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -119,7 +119,7 @@ export function Message({ message: m, folded, all, foldable, names, spam, onRepl
         </div>
         <div className="-mr-2 flex shrink-0 items-center self-start md:-mt-1">
           <span className="mr-1 text-xs whitespace-nowrap text-muted-foreground"><Time at={m.at} className="@lg:hidden print:hidden" /><Time at={m.at} full className="hidden @lg:inline print:inline" /></span>
-          <Tool plain size="icon-sm" label={`Reply to ${name === 'You' ? 'this email' : name}`} className="hidden @md:inline-flex print:hidden" onClick={() => onReply(m, 'reply')}><Reply /></Tool>
+          <Tool plain size="icon-sm" label={`Reply to ${name === 'You' ? 'this email' : name}`} className="hidden @md:inline-flex print:hidden" onClick={() => onReply(m, mail.prefs.replyAll ? 'all' : 'reply')}>{mail.prefs.replyAll ? <ReplyAll /> : <Reply />}</Tool>
           <DropdownMenu>
             <DropdownMenuTrigger asChild><Tool plain size="icon-sm" label="More about this email" className="print:hidden"><EllipsisVertical /></Tool></DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="max-w-80">
@@ -129,7 +129,7 @@ export function Message({ message: m, folded, all, foldable, names, spam, onRepl
               <DropdownMenuSeparator />
               {!m.outgoing && (
                 <>
-                  <DropdownMenuItem onSelect={() => router.push(`/mail/settings/organizing?filter=${encodeURIComponent(`from:${m.fromAddr}`)}`)}>Filter messages like this</DropdownMenuItem>
+                  <DropdownMenuItem onSelect={() => router.push(`/mail/settings/filters?filter=${encodeURIComponent(`from:${m.fromAddr}`)}`)}>Filter messages like this</DropdownMenuItem>
                   <DropdownMenuItem onSelect={() => void block()}><span className="truncate">Block {m.fromAddr}</span></DropdownMenuItem>
                 </>
               )}

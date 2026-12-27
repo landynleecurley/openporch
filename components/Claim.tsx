@@ -1,11 +1,12 @@
 'use client';
 
 import { useActionState, useState, useTransition } from 'react';
-import { claimAction, type Code, unlockAction } from '@/app/setup/actions';
+import { claimAction, unlockAction } from '@/app/setup/actions';
 import { Button } from '@/components/ui/button';
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel, FieldTitle } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
-import { CopyButton } from './CopyButton';
+import type { Code } from '@/lib/auth';
+import { Scan } from './Scan';
 
 /** Makes a new copy yours: the key only you know, then a password and an authenticator app. */
 export function Claim() {
@@ -52,16 +53,7 @@ function Password({ settingsKey, code }: { settingsKey: string; code: Code }) {
         </Field>
         <Field>
           <FieldTitle>Scan this with an authenticator app</FieldTitle>
-          <div className="flex flex-wrap items-center gap-x-6 gap-y-4">
-            {/* eslint-disable-next-line @next/next/no-img-element -- drawn for this visit only */}
-            <img src={code.qr} alt="QR code for your authenticator app" width={168} height={168} className="size-42 rounded-md border bg-white" />
-            <div className="grid flex-1 basis-56 justify-items-start gap-3 text-sm/relaxed text-muted-foreground">
-              <p>Any authenticator app works, including the one in your phone&apos;s password manager.</p>
-              <p>On that phone right now? <a href={code.link} className="font-medium text-primary underline underline-offset-4">Open it there</a>, or type this key in:</p>
-              <code className="font-mono text-[13px] tracking-wide text-foreground wrap-anywhere">{code.secret.match(/.{4}/g)?.join(' ')}</code>
-              <CopyButton text={code.secret}>Copy the key</CopyButton>
-            </div>
-          </div>
+          <Scan code={code} />
         </Field>
         <Field>
           <FieldLabel htmlFor="code">The 6 digits it shows</FieldLabel>

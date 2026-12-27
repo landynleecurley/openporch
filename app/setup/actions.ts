@@ -1,29 +1,21 @@
 'use server';
 
-import encodeQR from 'qr';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import type { FormState } from '@/app/actions';
-import { checkClaim, claim, requireUser } from '@/lib/auth';
+import { type Code, checkClaim, claim, newCode, requireUser } from '@/lib/auth';
 import { APP_NAME } from '@/lib/brand';
 import { DEMO } from '@/lib/config';
-import { newTotpSecret, totpLink } from '@/lib/credentials';
 import { readCloudflare, readYou } from '@/lib/forms';
 import { saveMessage } from '@/lib/mailbox';
 import { send } from '@/lib/send';
 import { getSettings, saveSettings } from '@/lib/settings';
 import { EMAIL_RE, domainOf } from '@/lib/text';
 
-export type Code = { secret: string; link: string; qr: string };
-
 /** The first screen of a new copy. Someone who has its key gets a code to scan. */
 export async function unlockAction(key: string): Promise<{ error: string } | Code> {
   const allowed = await checkClaim(String(key).slice(0, 500));
-  if ('error' in allowed) return allowed;
-  const secret = newTotpSecret();
-  const link = totpLink(secret, APP_NAME);
-  // Drawn here, so the secret goes nowhere else.
-  return { secret, link, qr: `data:image/svg+xml,${encodeURIComponent(encodeQR(link, 'svg', { ecc: 'low', border: 2 }))}` };
+  return 'error' in allowed ? allowed : newCode();
 }
 
 export async function claimAction(_: FormState, form: FormData): Promise<FormState> {

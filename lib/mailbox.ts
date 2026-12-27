@@ -239,7 +239,7 @@ export async function saveMessage(m: NewMessage): Promise<{ id: string; threadId
     ? `INSERT INTO threads (id, address, subject, who, snippet, folder, unread, has_sent)
        VALUES (${add(thread, 'uuid')}, ${address}, ${subject}, ${who}, ${snippet},
          CASE WHEN ${out} THEN 'sent'
-              WHEN EXISTS (SELECT 1 FROM spam_senders WHERE address = lower(${from})) THEN 'spam' ELSE 'inbox' END,
+              WHEN EXISTS (SELECT 1 FROM spam_senders WHERE address IN (lower(${from}), '@' || split_part(lower(${from}), '@', 2))) THEN 'spam' ELSE 'inbox' END,
          NOT ${out}, ${out})
        RETURNING id`
     : // A reply brings an archived, snoozed or deleted conversation back, but not a muted one or spam.
@@ -427,4 +427,25 @@ export async function getMessage(id: string) {
     ),
   ]);
   return message ? { message, files } : null;
+}
+
+const EXPORTED = `FROM messages WHERE thread_id NOT IN (SELECT id FROM threads WHERE folder IN ('spam', 'trash'))`;
+
+/** Every email an export has in it, oldest first. All years, or one. */
+export const listForExport = async (year: number | null) => (await query<{ id: string }>(
+  `SELECT id ${EXPORTED} AND ($1::int IS NULL OR extract(year FROM created_at AT TIME ZONE 'UTC') = $1) ORDER BY created_at, id`,
+  [year],
+)).map((m) => m.id);
+
+export type Storage = { bytes: number; emails: number; files: number; fileBytes: number; years: number[] };
+
+/** How much is kept. */
+export async function getStorage(): Promise<Storage> {
+  const [row] = await query<Storage>(
+    `SELECT (SELECT coalesce(sum(pg_total_relation_size(oid)), 0)::float8 FROM pg_class WHERE relnamespace = current_schema()::regnamespace AND relkind = 'r') AS bytes,
+            (SELECT count(*)::int FROM messages) AS emails, count(*)::int AS files, coalesce(sum(size), 0)::float8 AS "fileBytes",
+            (SELECT coalesce(array_agg(DISTINCT extract(year FROM created_at AT TIME ZONE 'UTC')::int), '{}') ${EXPORTED}) AS years
+     FROM attachments WHERE data IS NOT NULL`,
+  );
+  return { ...row, years: row.years.toSorted((a, b) => b - a) };
 }

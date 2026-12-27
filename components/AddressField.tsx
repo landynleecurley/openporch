@@ -10,8 +10,12 @@ import { EMAIL_RE } from '@/lib/text';
 import { OWNED } from './Section';
 import { Tool } from './Tool';
 
-/** The list of addresses you use, and a box to add more. `take` gives the list, or null when what's in the box isn't an address. */
-export function useAddresses(saved: string[], onChange: (problem: string) => void) {
+/**
+ * The list of addresses you use, and a box to add more. `take` gives the list,
+ * or null when what's in the box isn't an address. `titled` is for where a
+ * heading already says what it is.
+ */
+export function useAddresses(saved: string[], onChange: (problem: string) => void, titled = false) {
   const [addresses, setAddresses] = useState(saved);
   const [typed, setTyped] = useState('');
 
@@ -34,7 +38,7 @@ export function useAddresses(saved: string[], onChange: (problem: string) => voi
 
   const field = (
     <Field>
-      <FieldLabel htmlFor="new-address">Addresses</FieldLabel>
+      <FieldLabel htmlFor="new-address" className={titled ? 'sr-only' : undefined}>{titled ? 'New address' : 'Addresses'}</FieldLabel>
       {addresses.length > 0 && (
         <ul className={OWNED}>
           {addresses.map((a, i) => (
@@ -62,5 +66,5 @@ export function useAddresses(saved: string[], onChange: (problem: string) => voi
       <FieldDescription>Use any domain you own, or several. New emails start from the default address.</FieldDescription>
     </Field>
   );
-  return { take, field };
+  return { take, field, changed: typed.trim() !== '' || addresses.join() !== saved.join() };
 }

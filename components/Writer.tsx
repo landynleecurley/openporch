@@ -3,7 +3,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { unstable_rethrow, useRouter } from 'next/navigation';
 import { ChevronDown, CornerUpLeft, FileText, Image as ImageIcon, Maximize2, Minimize2, Minus, Paperclip, Send, Trash2, X } from 'lucide-react';
-import { addTemplateAction } from '@/app/actions';
+import { saveTemplateAction } from '@/app/actions';
 import { discardDraftAction, refreshAction, removeFileAction, saveDraftAction, sendDraftAction } from '@/app/writing';
 import { Button } from '@/components/ui/button';
 import { ButtonGroup, ButtonGroupSeparator } from '@/components/ui/button-group';
@@ -189,7 +189,7 @@ export function Writer({ start, small = false, large = false, onSize, onClose }:
     const name = await mail.prompt({ title: 'Name this template', yes: 'Save', typed: latest.current.subject });
     if (name === null) return;
     const html = latest.current.html.replace(/(<div><br><\/div>)*<div class="signature">[\s\S]*$/, '');
-    const result = await addTemplateAction(name, latest.current.kind === 'new' ? latest.current.subject : '', html).catch(() => ({ error: "That didn't work. Try again." }));
+    const result = await saveTemplateAction(null, name, latest.current.kind === 'new' ? latest.current.subject : '', html).catch(() => ({ error: "That didn't work. Try again." }));
     mail.toast(result ? { text: result.error, bad: true } : { text: 'Template saved.' });
   };
 
@@ -313,7 +313,7 @@ export function Writer({ start, small = false, large = false, onSize, onClose }:
               ))}
               {mail.templates.length > 0 && <DropdownMenuSeparator />}
               <DropdownMenuItem onSelect={() => void saveTemplate()}>Save this as a template</DropdownMenuItem>
-              <DropdownMenuItem onSelect={() => router.push('/mail/settings/writing')}>Manage templates</DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => router.push('/mail/settings/templates')}>Manage templates</DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
           <small className="flex-1 truncate pr-1 text-right text-xs text-muted-foreground" aria-live="polite">{saved === 'saved' ? 'Draft saved' : saved === 'failed' ? 'Not saved yet' : ''}</small>

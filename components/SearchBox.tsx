@@ -80,7 +80,7 @@ export function SearchBox({ search }: { search: string }) {
             <Field orientation="horizontal"><Checkbox id="find-files" name="files" /><FieldLabel htmlFor="find-files" className="font-normal">Has attachments</FieldLabel></Field>
             <Field orientation="horizontal">
               <Button type="submit" size="sm">Search</Button>
-              <Button type="button" size="sm" variant="outline" onClick={() => router.push(`/mail/settings/organizing?filter=${encodeURIComponent(written())}`)}>Create a filter</Button>
+              <Button type="button" size="sm" variant="outline" onClick={() => router.push(`/mail/settings/filters?filter=${encodeURIComponent(written())}`)}>Create a filter</Button>
             </Field>
           </FieldGroup>
         </form>

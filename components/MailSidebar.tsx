@@ -112,7 +112,7 @@ export function MailSidebar({ addresses, counts, logo, unfinished, children }: P
             ))}
             <SidebarMenuItem>
               <SidebarMenuButton asChild className="max-lg:h-10">
-                <Link href="/mail/settings/organizing" prefetch={false}><Tag /><span>{mail.labels.length > 0 ? 'Manage labels' : 'Make a label'}</span></Link>
+                <Link href="/mail/settings/labels" prefetch={false}><Tag /><span>{mail.labels.length > 0 ? 'Manage labels' : 'Make a label'}</span></Link>
               </SidebarMenuButton>
             </SidebarMenuItem>
           </SidebarMenu>

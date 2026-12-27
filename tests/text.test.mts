@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { checkPassword, checkTotp, hashPassword, newTotpSecret, totp } from '../lib/credentials.ts';
-import { failedChecks, findLinks, htmlToText, initials, isAutomatic, logoType, messageIds, parseMailto, parseRecipients, replySubject, shortAddress, splitQuoted, unsubscribeWay } from '../lib/text.ts';
+import { deviceName, failedChecks, findLinks, htmlToText, initials, isAutomatic, logoType, messageIds, parseMailto, parseRecipients, readSender, replySubject, shortAddress, splitQuoted, unsubscribeWay } from '../lib/text.ts';
 
 test('addresses are shortened unless two domains share the name', () => {
   const all = ['hello@one.com', 'hello@two.com', 'sales@one.com'];
@@ -114,4 +114,20 @@ test('people get letters for a picture', () => {
   assert.equal(initials('no-reply@shop.test', 'no-reply@shop.test'), 'NT');
   assert.equal(initials('***', 'zed@x.test'), 'Z');
   assert.equal(initials('', ''), '?');
+});
+
+test('devices are named after what the browser says', () => {
+  const mac = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko)';
+  assert.equal(deviceName(`${mac} Chrome/140.0.0.0 Safari/537.36`), 'Chrome on Mac');
+  assert.equal(deviceName(`${mac} Chrome/140.0.0.0 Safari/537.36 Edg/140.0.0.0`), 'Edge on Mac');
+  assert.equal(deviceName('Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1'), 'Safari on iPhone');
+  assert.equal(deviceName('Mozilla/5.0 (Linux; Android 15) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36'), 'Chrome on Android');
+  assert.equal(deviceName('Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:140.0) Gecko/20100101 Firefox/140.0'), 'Firefox on Windows');
+  assert.equal(deviceName(''), 'A browser');
+});
+
+test('a sender to block is an address or a whole domain', () => {
+  assert.equal(readSender(' Pest@Bad.test '), 'pest@bad.test');
+  for (const typed of ['bad.test', '@bad.test', '*@bad.test', 'https://bad.test/page']) assert.equal(readSender(typed), '@bad.test');
+  for (const typed of ['', 'pest', 'pest@', 'two words.test', '/bad.test']) assert.equal(readSender(typed), null);
 });

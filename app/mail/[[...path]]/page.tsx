@@ -105,7 +105,7 @@ export default async function ListPage(props: Props) {
     </header>
   );
   const nothing = search ? `No mail matches "${search}".` : addresses.length > 0 ? EMPTY[view] : (
-    <><Link href="/mail/settings">Add your domain in Settings</Link> to start sending and receiving mail.</>
+    <><Link href="/mail/settings/profile">Add your address in Settings</Link> to start sending and receiving mail.</>
   );
   const PANES = 'grid min-h-0 flex-1 md:grid-cols-[minmax(17.5rem,23.5rem)_minmax(0,1fr)] print:block';
   const LIST = 'flex min-h-0 min-w-0 flex-col overflow-y-auto pb-20 md:border-r lg:pb-0 print:hidden';
@@ -118,7 +118,7 @@ export default async function ListPage(props: Props) {
         <section data-list className={LIST} aria-label={title}>
           {header}
           {view === 'scheduled' && drafts.length > 0 && lastTick === null && (
-            <p className="border-b px-4 py-2.5 text-sm text-muted-foreground">Until you add the Worker&apos;s timer in <Link href="/mail/settings" className="underline underline-offset-3">Settings</Link>, these only go out while the app is open somewhere.</p>
+            <p className="border-b px-4 py-2.5 text-sm text-muted-foreground">Until you add the Worker&apos;s timer in <Link href="/mail/settings/domain" className="underline underline-offset-3">Settings</Link>, these only go out while the app is open somewhere.</p>
           )}
           {drafts.length > 0 ? <DraftList drafts={drafts} scheduled={view === 'scheduled'} /> : <Nothing>{nothing}</Nothing>}
         </section>

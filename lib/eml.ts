@@ -36,3 +36,11 @@ export function toEml(m: MessageRow, files: { name: string; type: string; conten
   }
   return `${head}\r\nMIME-Version: 1.0\r\n${body}\r\n`;
 }
+
+/** An email in an mbox file, which holds many of them one after another. Every mail program can take those in. */
+export function toMbox(eml: string, from: string, at: number): string {
+  const [, day, date, month, year, time] = /^(\w+), (\d+) (\w+) (\d+) ([\d:]+)/.exec(new Date(at).toUTCString())!;
+  // A line starting with "From " begins the next email, so one inside an email is marked.
+  const body = eml.replace(/\r\n/g, '\n').replace(/^(>*From )/gm, '>$1');
+  return `From ${from.replace(/\s+/g, '') || 'unknown'} ${day} ${month} ${date} ${time} ${year}\n${body}\n`;
+}

@@ -39,11 +39,22 @@ export type Domain = {
   /** Whether Email Sending is turned on. */
   sending: boolean;
   spf: ReturnType<typeof addToSpf>;
+  /** Whether mail you send is signed (DKIM), and what others are told to do with mail that only pretends to be yours (DMARC). */
+  signed: boolean;
+  dmarc: 'none' | 'quarantine' | 'reject' | null;
   /** It publishes a list of who may receive its mail (MTA-STS), and senders refuse anyone else. */
   strict: boolean;
 };
 
-const NOTHING: Omit<Domain, 'zone'> = { dns: 'unknown', incoming: { to: 'unknown' }, mx: [], sending: false, spf: null, strict: false };
+const NOTHING: Omit<Domain, 'zone'> = { dns: 'unknown', incoming: { to: 'unknown' }, mx: [], sending: false, spf: null, signed: false, dmarc: null, strict: false };
+
+/** What a domain's DMARC record asks for, or null without one. */
+export function readDmarc(records: string[][]): Domain['dmarc'] {
+  const record = records.map((r) => r.join('')).find((r) => /^v=DMARC1\s*;/i.test(r));
+  if (!record) return null;
+  const policy = /;\s*p\s*=\s*(quarantine|reject)\b/i.exec(record)?.[1].toLowerCase();
+  return (policy as 'quarantine' | 'reject' | undefined) ?? 'none';
+}
 
 const missing = (err: unknown) => ['ENODATA', 'ENOTFOUND'].includes((err as { code?: string }).code ?? '');
 
@@ -82,8 +93,11 @@ async function ask(domain: string): Promise<Domain> {
   }
   /** Null when nobody answered, which isn't the same as there being nothing. */
   const get = <T>(answer: Promise<T[]>) => answer.catch((err) => (missing(err) ? [] : null));
-  const [mx, bounces, texts, sts] = await Promise.all([
+  // A subdomain without a DMARC record goes by its parent's.
+  const policies = [...new Set([domain, zone ?? domain])].map((name) => get(dns.resolveTxt(`_dmarc.${name}`)));
+  const [mx, bounces, texts, sts, key, ...dmarc] = await Promise.all([
     get(dns.resolveMx(domain)), get(dns.resolveMx(`cf-bounce.${domain}`)), get(dns.resolveTxt(domain)), get(dns.resolveTxt(`_mta-sts.${domain}`)),
+    get(dns.resolveTxt(`cf-bounce._domainkey.${domain}`)), ...policies,
   ]);
   return {
     zone: zone ?? domain,
@@ -92,6 +106,8 @@ async function ask(domain: string): Promise<Domain> {
     mx: (mx ?? []).toSorted((a, b) => a.priority - b.priority),
     sending: readMx(bounces ?? []).to === 'cloudflare',
     spf: addToSpf(texts ?? []),
+    signed: !!key?.some((r) => /p=[^;\s]/.test(r.join(''))),
+    dmarc: dmarc.map((records) => readDmarc(records ?? [])).find(Boolean) ?? null,
     strict: !!sts?.length,
   };
 }

@@ -11,11 +11,11 @@ import {
   type Change, type ListQuery, changeThreads, deleteThreads, getMessage, isChange, isId, listIds, restoreThreads, runFilterOnAll,
 } from '@/lib/mailbox';
 import {
-  addFilter, addTemplate, allowSender, blockSender, deleteFilter, deleteLabel, deleteTemplate, getLabels, labelThreads, saveLabel,
+  allowSender, blockSender, deleteFilter, deleteLabel, deleteTemplate, getLabels, labelThreads, saveFilter, saveLabel, saveTemplate,
 } from '@/lib/rules';
 import { send } from '@/lib/send';
 import { getSettings, newInboundKey, saveLogo, savePrefs, saveSettings } from '@/lib/settings';
-import { EMAIL_RE, MAX_LOGO_BYTES, clean, logoType, oneLine, parseMailto, parseRecipients, unsubscribeWay } from '@/lib/text';
+import { EMAIL_RE, MAX_LOGO_BYTES, clean, logoType, oneLine, parseMailto, parseRecipients, readSender, unsubscribeWay } from '@/lib/text';
 import { COLORS, type Color, type FilterActions, type Prefs, type ThreadState } from '@/lib/types';
 
 export type FormState = { error: string } | null;
@@ -33,12 +33,10 @@ export async function signOutAction() {
   redirect('/');
 }
 
-export async function saveSettingsAction(form: FormData): Promise<FormState> {
+export async function saveProfileAction(form: FormData): Promise<FormState> {
   await requireUser();
   const you = readYou(form);
   if ('error' in you) return you;
-  const cloudflare = readCloudflare(form);
-  if ('error' in cloudflare) return cloudflare;
   // A picture replaces the logo, "remove" clears it, and nothing leaves it alone.
   const logo = form.get('logo');
   let picture: { data: Uint8Array; type: string } | null = null;
@@ -49,8 +47,19 @@ export async function saveSettingsAction(form: FormData): Promise<FormState> {
     if (!type) return { error: 'The logo has to be a PNG, JPG, WebP or SVG picture.' };
     picture = { data, type };
   }
-  await saveSettings({ ...you, ...cloudflare });
+  const { accountId } = await getSettings();
+  await saveSettings({ ...you, accountId });
   if (picture || logo === 'remove') await saveLogo(picture);
+  revalidatePath('/', 'layout');
+  return null;
+}
+
+export async function saveSendingAction(form: FormData): Promise<FormState> {
+  await requireUser();
+  const cloudflare = readCloudflare(form);
+  if ('error' in cloudflare) return cloudflare;
+  const { name, addresses } = await getSettings();
+  await saveSettings({ name, addresses, ...cloudflare });
   revalidatePath('/', 'layout');
   return null;
 }
@@ -138,17 +147,19 @@ export async function deleteLabelAction(id: string) {
   refresh();
 }
 
-export async function addFilterAction(search: string, wanted: FilterActions, existing: boolean): Promise<{ error: string } | { error?: undefined; matched: number }> {
+/** Adds a filter, or changes the one with this ID. */
+export async function saveFilterAction(id: string | null, search: string, wanted: FilterActions, existing: boolean): Promise<{ error: string } | { error?: undefined; matched: number }> {
   await requireUser();
   const query = oneLine(clean(search)).slice(0, 500);
   if (!query) return { error: 'Say which emails this is for.' };
+  if (id !== null && !isId(id)) return { error: 'That filter is gone.' };
   const label = wanted.label && (await getLabels()).some((l) => l.id === wanted.label) ? wanted.label : undefined;
   const actions: FilterActions = {
     ...(label && { label }),
     ...Object.fromEntries((['archive', 'read', 'star', 'trash', 'spam', 'neverSpam'] as const).filter((k) => wanted[k]).map((k) => [k, true])),
   };
   if (Object.keys(actions).length === 0) return { error: 'Choose what should happen to them.' };
-  await addFilter(query, actions);
+  await saveFilter(id, query, actions);
   const matched = existing ? await runFilterOnAll(query, actions) : 0;
   refresh();
   return { matched };
@@ -162,16 +173,18 @@ export async function deleteFilterAction(id: string) {
 
 export async function blockSenderAction(address: string, block: boolean) {
   await requireUser();
-  if (address.length <= 320) await (block ? blockSender(address) : allowSender(address));
+  if (address.length <= 320) await (block ? blockSender(readSender(address) ?? address) : allowSender(address));
   refresh();
 }
 
-export async function addTemplateAction(name: string, subject: string, html: string): Promise<FormState> {
+/** Adds a template, or changes the one with this ID. */
+export async function saveTemplateAction(id: string | null, name: string, subject: string, html: string): Promise<FormState> {
   await requireUser();
   const title = oneLine(clean(name)).slice(0, 100);
   if (!title) return { error: 'Give the template a name.' };
+  if (id !== null && !isId(id)) return { error: 'That template is gone.' };
   if (html.length > 200_000) return { error: 'That is too long for a template.' };
-  await addTemplate(title, oneLine(clean(subject)).slice(0, 500), cleanHtml(html));
+  await saveTemplate(id, title, oneLine(clean(subject)).slice(0, 500), cleanHtml(html));
   refresh();
   return null;
 }
@@ -189,7 +202,7 @@ export async function savePrefsAction(p: Partial<Prefs>): Promise<FormState> {
   if (p.undo !== undefined) next.undo = [0, 5, 10, 20, 30].includes(p.undo) ? p.undo : 10;
   if (p.theme !== undefined) next.theme = p.theme === 'light' || p.theme === 'dark' ? p.theme : 'system';
   if (p.density !== undefined) next.density = p.density === 'compact' ? 'compact' : 'comfortable';
-  for (const key of ['shortcuts', 'pictures', 'tabs', 'askedInstall'] as const) if (p[key] !== undefined) next[key] = p[key] === true;
+  for (const key of ['shortcuts', 'replyAll', 'next', 'pictures', 'tabs', 'askedInstall'] as const) if (p[key] !== undefined) next[key] = p[key] === true;
   if (p.signatures !== undefined) {
     const { addresses } = await getSettings();
     const all = Object.entries(p.signatures).filter(([a]) => addresses.includes(a)).map(([a, html]) => [a, cleanHtml(String(html))]);

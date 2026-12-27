@@ -37,7 +37,7 @@ type Row = {
 };
 
 const PREFS: Prefs = {
-  undo: 10, theme: 'system', density: 'comfortable', shortcuts: true, tabs: false, pictures: true, askedInstall: false, signatures: {},
+  undo: 10, theme: 'system', density: 'comfortable', shortcuts: true, replyAll: false, next: false, tabs: false, pictures: true, askedInstall: false, signatures: {},
   vacation: { on: false, start: null, end: null, subject: '', html: '', knownOnly: false },
 };
 

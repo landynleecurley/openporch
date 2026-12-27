@@ -117,7 +117,10 @@ export function MailProvider({ children, ...data }: Data & { children: React.Rea
     startAct(async () => {
       try {
         const { count: n, before } = await changeThreadsAction(target, change, until);
-        if (thread && LEAVES.includes(change) && (!Array.isArray(target) || ids.includes(thread))) router.push(back);
+        if (thread && LEAVES.includes(change) && (!Array.isArray(target) || ids.includes(thread))) {
+          const next = data.prefs.next && change !== 'unread' ? document.querySelector<HTMLElement>('[data-convo]')?.dataset.next : undefined;
+          router.push(next ?? back);
+        }
         const [one, many] = SAID[change];
         const until_ = change === 'snooze' && until ? ` until ${sayWhen(until)}.` : '';
         const isStar = change === 'star' || change === 'unstar';
@@ -139,7 +142,7 @@ export function MailProvider({ children, ...data }: Data & { children: React.Rea
       } catch { failed(); }
       setActing([]);
     });
-  }, [back, failed, router, thread, toast]);
+  }, [back, data.prefs.next, failed, router, thread, toast]);
 
   const label = useCallback((target: Target, id: string, on: boolean) => {
     startAct(async () => {
@@ -149,7 +152,7 @@ export function MailProvider({ children, ...data }: Data & { children: React.Rea
 
   const write = useCallback((start: Partial<Start> = {}) => {
     const from = start.from || data.addresses[user ?? 0] || data.addresses[0];
-    if (!from) return router.push('/mail/settings');
+    if (!from) return router.push('/mail/settings/profile');
     const full: Start = {
       id: newId(), kind: 'new', threadId: null, quoteOf: null, quote: true, from, to: '', cc: '', bcc: '', subject: '', error: null, files: [],
       ...start,

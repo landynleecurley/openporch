@@ -76,24 +76,27 @@ export function Shortcuts() {
     return () => document.removeEventListener('keydown', press);
   }, [shortcuts, undoLast]);
 
+  return <Dialog open={help} onOpenChange={setHelp}><ShortcutList /></Dialog>;
+}
+
+/** Every shortcut. Goes in a dialog. */
+export function ShortcutList() {
   return (
-    <Dialog open={help} onOpenChange={setHelp}>
-      <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-3xl">
-        <DialogHeader>
-          <DialogTitle>Keyboard shortcuts</DialogTitle>
-          <DialogDescription>Get through your mail without the mouse.</DialogDescription>
-        </DialogHeader>
-        <div className="grid gap-x-10 gap-y-6 md:grid-cols-3">
-          {HELP.map(([title, keys]) => (
-            <section key={title}>
-              <h3 className="mb-2 text-sm font-medium">{title}</h3>
-              <dl className="text-sm">{keys.map(([k, what]) => (
-                <div key={k} className="flex items-center justify-between gap-3 py-1"><dt className="text-muted-foreground">{what}</dt><dd className="shrink-0"><Kbd>{k}</Kbd></dd></div>
-              ))}</dl>
-            </section>
-          ))}
-        </div>
-      </DialogContent>
-    </Dialog>
+    <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-3xl">
+      <DialogHeader>
+        <DialogTitle>Keyboard shortcuts</DialogTitle>
+        <DialogDescription>Get through your mail without the mouse.</DialogDescription>
+      </DialogHeader>
+      <div className="grid gap-x-10 gap-y-6 md:grid-cols-3">
+        {HELP.map(([title, keys]) => (
+          <section key={title}>
+            <h3 className="mb-2 text-sm font-medium">{title}</h3>
+            <dl className="text-sm">{keys.map(([k, what]) => (
+              <div key={k} className="flex items-center justify-between gap-3 py-1"><dt className="text-muted-foreground">{what}</dt><dd className="shrink-0"><Kbd>{k}</Kbd></dd></div>
+            ))}</dl>
+          </section>
+        ))}
+      </div>
+    </DialogContent>
   );
 }

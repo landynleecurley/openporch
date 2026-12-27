@@ -70,11 +70,13 @@ export function InstallApp() {
 /** The same thing in Settings, for later. */
 export function InstallChoice() {
   const able = useSyncExternalStore(subscribe, canInstall, no);
-  if (!able) return null;
+  const there = useSyncExternalStore(subscribe, isInstalled, no);
   return (
-    <Field orientation="horizontal">
-      <FieldContent><FieldTitle>Home screen</FieldTitle><FieldDescription>Open {APP_NAME} full screen, like your other apps.</FieldDescription></FieldContent>
-      <Button type="button" variant="outline" size="sm" onClick={() => show(true)}>Add it</Button>
+    <Field id="home-screen" orientation="horizontal" className="flex-wrap items-center!">
+      <FieldContent className="basis-44"><FieldTitle>Home screen</FieldTitle><FieldDescription>
+        {able ? `Open ${APP_NAME} full screen, like your other apps.` : there ? "You're using it from there now." : `Sign in on your phone to add ${APP_NAME} there. It then opens full screen, like your other apps.`}
+      </FieldDescription></FieldContent>
+      {able && <Button type="button" variant="outline" size="sm" className="max-md:h-10" onClick={() => show(true)}>Add it</Button>}
     </Field>
   );
 }

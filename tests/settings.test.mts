@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { MIN_KEY, checkTotp, newSettingsKey, newTotpSecret, seal, totp, totpLink, unseal } from '../lib/credentials.ts';
-import { addToSpf, readMx } from '../lib/domain.ts';
+import { findSettings, SECTIONS } from '../components/settings/sections.ts';
+import { addToSpf, readDmarc, readMx } from '../lib/domain.ts';
+import { toMbox } from '../lib/eml.ts';
 
 test('a saved token can be read back only with the same key', () => {
   const sealed = seal('made-up-token', 'key one');
@@ -49,4 +51,30 @@ test('a scanned code signs you in', () => {
   assert.equal(new URL(totpLink(secret, 'OpenPorch')).searchParams.get('secret'), secret);
   assert.ok(checkTotp(totp(secret, Math.floor(Date.now() / 30_000)), secret));
   assert.ok(newSettingsKey().length >= MIN_KEY);
+});
+
+test('reads what a domain asks others to do with fakes', () => {
+  assert.equal(readDmarc([['v=DMARC1; p=reject; rua=mailto:a@b.test']]), 'reject');
+  assert.equal(readDmarc([['v=spf1 -all'], ['v=DMARC1;p = Quara', 'ntine']]), 'quarantine');
+  assert.equal(readDmarc([['v=DMARC1; p=none; sp=reject']]), 'none');
+  assert.equal(readDmarc([['v=spf1 -all']]), null);
+});
+
+test('an exported email can hold a line that starts like the next one', () => {
+  const at = Date.UTC(2026, 0, 5, 9, 3, 7);
+  assert.equal(toMbox('Subject: Hi\r\n\r\nFrom here on\r\n>From there\r\n', 'ann@one.test', at), 'From ann@one.test Mon Jan 05 09:03:07 2026\nSubject: Hi\n\n>From here on\n>>From there\n\n');
+  assert.ok(toMbox('x', '', at).startsWith('From unknown '));
+});
+
+test('settings are found by what people call them', () => {
+  const first = (typed: string) => findSettings(typed)[0]?.href;
+  assert.equal(first('dark mode'), '/mail/settings/appearance#theme');
+  assert.equal(first('2FA'), '/mail/settings/security#authenticator');
+  assert.equal(first('out of office'), '/mail/settings/vacation#vacation');
+  assert.equal(first('backup'), '/mail/settings/data#export');
+  assert.equal(first('Filters'), '/mail/settings/filters#filters');
+  assert.deepEqual(findSettings('nothing like it'), []);
+  assert.deepEqual(findSettings('  '), []);
+  const slugs = SECTIONS.map((s) => s.slug);
+  assert.equal(new Set(slugs).size, slugs.length);
 });

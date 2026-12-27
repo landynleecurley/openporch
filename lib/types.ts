@@ -123,6 +123,10 @@ export type Prefs = {
   theme: 'system' | 'light' | 'dark';
   density: 'comfortable' | 'compact';
   shortcuts: boolean;
+  /** Reply to everyone unless told otherwise. */
+  replyAll: boolean;
+  /** After archiving or deleting, open the next conversation instead of the list. */
+  next: boolean;
   /** Newsletters and other mailing lists get their own tab in the inbox. */
   tabs: boolean;
   /** Whether pictures in emails load without asking. Never in spam or suspicious emails. */

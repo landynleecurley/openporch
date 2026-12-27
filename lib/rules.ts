@@ -40,8 +40,10 @@ export const labelThreads = (ids: string[], label: string, on: boolean) =>
     : query('DELETE FROM thread_labels WHERE thread_id = ANY($1::uuid[]) AND label_id = $2', [ids, label]);
 
 export const getFilters = () => query<Filter>('SELECT id, query, actions FROM filters ORDER BY created_at');
-export const addFilter = (search: string, actions: FilterActions) =>
-  query('INSERT INTO filters (query, actions) VALUES ($1, $2::text::jsonb)', [search, JSON.stringify(actions)]);
+export const saveFilter = (id: string | null, search: string, actions: FilterActions) =>
+  id
+    ? query('UPDATE filters SET query = $2, actions = $3::text::jsonb WHERE id = $1', [id, search, JSON.stringify(actions)])
+    : query('INSERT INTO filters (query, actions) VALUES ($1, $2::text::jsonb)', [search, JSON.stringify(actions)]);
 export const deleteFilter = (id: string) => query('DELETE FROM filters WHERE id = $1', [id]);
 
 export const getSpamSenders = async () =>
@@ -51,8 +53,10 @@ export const blockSender = (address: string) =>
   query('INSERT INTO spam_senders VALUES ($1) ON CONFLICT DO NOTHING', [address.toLowerCase()]);
 
 export const getTemplates = () => query<Template>('SELECT id, name, subject, html FROM templates ORDER BY lower(name)');
-export const addTemplate = (name: string, subject: string, html: string) =>
-  query('INSERT INTO templates (name, subject, html) VALUES ($1, $2, $3)', [name, subject, html]);
+export const saveTemplate = (id: string | null, name: string, subject: string, html: string) =>
+  id
+    ? query('UPDATE templates SET name = $2, subject = $3, html = $4 WHERE id = $1', [id, name, subject, html])
+    : query('INSERT INTO templates (name, subject, html) VALUES ($1, $2, $3)', [name, subject, html]);
 export const deleteTemplate = (id: string) => query('DELETE FROM templates WHERE id = $1', [id]);
 
 /** People you've had mail with, the ones you write to most first. */

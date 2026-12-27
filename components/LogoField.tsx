@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { ImageUp } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { Field, FieldDescription, FieldError, FieldTitle } from '@/components/ui/field';
+import { Field, FieldDescription, FieldError } from '@/components/ui/field';
 import { LOGO_TYPES, MAX_LOGO_BYTES, fileSize } from '@/lib/text';
 import { FileButton } from './FileButton';
 
@@ -29,7 +29,6 @@ export function LogoField({ saved, choice, onChoose }: {
 
   return (
     <Field>
-      <FieldTitle>Your logo</FieldTitle>
       {src && (
         <div className="grid grid-cols-2 overflow-hidden rounded-md border *:grid *:h-24 *:place-items-center *:p-5 [&_img]:h-full [&_img]:min-h-0 [&_img]:max-w-full [&_img]:object-contain">
           {/* eslint-disable @next/next/no-img-element -- a picture still on this computer */}
@@ -43,7 +42,7 @@ export function LogoField({ saved, choice, onChoose }: {
         {src && <Button type="button" variant="ghost" onClick={() => { setError(''); onChoose(saved ? null : undefined); }}>Remove</Button>}
       </div>
       {error && <FieldError>{error}</FieldError>}
-      <FieldDescription>It replaces the OpenPorch logo at the top of your mail and on the sign-in page. PNG, JPG, WebP or SVG, up to 500 KB.</FieldDescription>
+      <FieldDescription>PNG, JPG, WebP or SVG, up to 500 KB.</FieldDescription>
     </Field>
   );
 }

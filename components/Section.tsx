@@ -3,12 +3,12 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 /** One subject on a settings page. */
 export function Section({ title, about, id, children }: { title: string; about?: React.ReactNode; id?: string; children: React.ReactNode }) {
   return (
-    <Card id={id} className="scroll-mt-4">
-      <CardHeader>
-        <CardTitle><h2 className="text-base">{title}</h2></CardTitle>
+    <Card id={id} className="scroll-mt-20 gap-5 py-5">
+      <CardHeader className="gap-1.5 px-5">
+        <CardTitle><h3 className="text-base">{title}</h3></CardTitle>
         {about && <CardDescription>{about}</CardDescription>}
       </CardHeader>
-      <CardContent className="grid gap-5">{children}</CardContent>
+      <CardContent className="grid grid-cols-1 gap-5 px-5">{children}</CardContent>
     </Card>
   );
 }
