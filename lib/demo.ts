@@ -54,8 +54,9 @@ async function fill(name: string) {
     DECLARE gone text;
     BEGIN
       -- A page asks for several things at once, and only the first one makes the mailbox.
+      -- The table is read because to_regnamespace() can miss what another connection just made.
       PERFORM pg_advisory_xact_lock(1);
-      IF to_regnamespace('${name}') IS NOT NULL THEN RETURN; END IF;
+      IF EXISTS (SELECT 1 FROM pg_namespace WHERE nspname = '${name}') THEN RETURN; END IF;
       FOR gone IN
         SELECT nspname FROM (
           SELECT n.nspname, row_number() OVER (ORDER BY n.nspname DESC) AS newest,

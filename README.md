@@ -47,7 +47,7 @@ Pictures, PDFs, video, audio, spreadsheets, text and office files show a preview
 
 You need a domain on Cloudflare, with Email Sending available on your plan, and somewhere to run a Next.js app, such as Vercel.
 
-1. Run `npm run password`. It prints a password hash, an authenticator key and a settings key. On Vercel, the first two are required to sign in.
+1. Run `npm run password`. It prints a password hash, an authenticator key and a settings key. On Vercel, the first two are required to sign in. If the folder is linked to a Vercel project, `npm run password -- --vercel` saves all three there for you.
 2. Create a Postgres database (Neon works), set `DATABASE_URL`, and run `npm run db:setup`. On your own machine you can leave it empty to use a local file.
 3. Put those values in `.env.local`, or add the same names in Vercel. `.env.example` lists them all.
 4. Sign in and open Settings. Add your addresses and your Cloudflare account ID and email token. You can add your own logo there too.
