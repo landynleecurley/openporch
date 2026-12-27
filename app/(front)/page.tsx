@@ -9,7 +9,7 @@ const title = `${APP_NAME}: open source email for your own domain`;
 const description = 'A full mail app for your own domain. Run it on your own accounts, or try the demo without signing up.';
 export const metadata: Metadata = {
   title: { absolute: title }, description, robots: { index: true },
-  openGraph: { title, description, siteName: APP_NAME, type: 'website', url: '/' },
+  openGraph: { title, description, siteName: APP_NAME, type: 'website' },
   twitter: { card: 'summary_large_image' },
 };
 
