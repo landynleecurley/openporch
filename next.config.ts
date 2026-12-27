@@ -5,7 +5,7 @@ const nextConfig: NextConfig = {
   // Vercel refuses request bodies over 4.5 MB.
   experimental: { serverActions: { bodySizeLimit: '4mb' }, agentUpgrade: false },
   // The Settings page offers the Worker's code to copy.
-  outputFileTracingIncludes: { '/settings': ['./workers/inbound.js'] },
+  outputFileTracingIncludes: { '/mail/settings': ['./workers/inbound.js'] },
   poweredByHeader: false,
   // Its badge covers the bottom of the sidebar.
   devIndicators: false,

@@ -1,5 +1,6 @@
 /*
- * Cloudflare Email Worker: hands every email for the domain to OpenPorch.
+ * Cloudflare Email Worker: hands every email for the domain to OpenPorch, and
+ * with a Cron Trigger of * * * * * gets scheduled email sent on time.
  * It runs on Cloudflare. Paste it into a Worker, point the routing rules at
  * it, and set these variables there:
  *   INBOUND_URL           https://<the app>/api/inbound
@@ -53,6 +54,15 @@ const inbound = {
     // Throwing asks the sending server to try again later. The backup may get
     // the email twice then, which beats the app never getting it.
     if (saved.status === 'rejected') throw saved.reason;
+  },
+
+  async scheduled(event, env) {
+    const res = await fetch(new URL('/api/tick', env.INBOUND_URL), {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${env.INBOUND_EMAIL_SECRET}` },
+      redirect: 'manual',
+    });
+    if (!res.ok) throw new Error(`App answered ${res.status}`);
   },
 };
 

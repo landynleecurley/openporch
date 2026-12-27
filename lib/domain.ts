@@ -1,3 +1,4 @@
+import { BlockList, isIP } from 'node:net';
 import { Resolver } from 'node:dns/promises';
 
 export type Incoming =
@@ -24,3 +25,12 @@ export async function lookUpIncoming(domain: string): Promise<Incoming> {
     return { to: code === 'ENODATA' || code === 'ENOTFOUND' ? 'nobody' : 'unknown' };
   }
 }
+
+const PRIVATE = new BlockList();
+for (const [net, bits] of [
+  ['0.0.0.0', 8], ['10.0.0.0', 8], ['100.64.0.0', 10], ['127.0.0.0', 8], ['169.254.0.0', 16], ['172.16.0.0', 12],
+  ['192.0.0.0', 24], ['192.168.0.0', 16], ['198.18.0.0', 15], ['224.0.0.0', 3],
+] as const) PRIVATE.addSubnet(net, bits, 'ipv4');
+
+/** Only ordinary public addresses. IPv6 is left out: every sender worth trusting has IPv4. */
+export const isPublic = (ip: string) => isIP(ip) === 4 && !PRIVATE.check(ip, 'ipv4');

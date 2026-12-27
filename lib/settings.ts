@@ -1,10 +1,11 @@
 import 'server-only';
-import { createHash, randomBytes } from 'node:crypto';
+import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { cache } from 'react';
 import { DEMO } from './config';
 import { seal, unseal } from './credentials';
 import { query } from './db';
 import { parseRecipients } from './text';
+import type { Prefs } from './types';
 
 /*
  * What someone running OpenPorch chooses for their own domain. Anything not
@@ -24,11 +25,20 @@ export type Settings = {
   inboundHash: string | null;
   /** Where your own logo is, if you added one. */
   logo: string | null;
+  prefs: Prefs;
+  /** When Cloudflare's timer last called, which is what sends scheduled mail while the app is closed. */
+  lastTick: number | null;
 };
 
 type Row = {
   name: string | null; addresses: string | null; account_id: string | null;
   token: string | null; inbound_hash: string | null; logo_version: string | null;
+  prefs: Partial<Prefs> | null; tick: number | null;
+};
+
+const PREFS: Prefs = {
+  undo: 10, theme: 'system', density: 'comfortable', shortcuts: true, tabs: false, pictures: false, signatures: {},
+  vacation: { on: false, start: null, end: null, subject: '', html: '', knownOnly: false },
 };
 
 const SAMPLE = { name: 'Sam Rivera', addresses: 'sales@example.com,contact@example.com' };
@@ -36,7 +46,8 @@ const SAMPLE = { name: 'Sam Rivera', addresses: 'sales@example.com,contact@examp
 /** Asked for many times per page, looked up once. */
 export const getSettings = cache(async (): Promise<Settings> => {
   const [row] = await query<Row>(
-    'SELECT name, addresses, account_id, token, inbound_hash, logo_version FROM settings',
+    `SELECT name, addresses, account_id, token, inbound_hash, logo_version, prefs,
+            (extract(epoch FROM last_tick) * 1000)::float8 AS tick FROM settings`,
   );
   const env: Record<string, string | undefined> = DEMO ? {} : process.env;
   const saved = row?.token ? unseal(row.token, process.env.SETTINGS_KEY ?? '') : null;
@@ -50,6 +61,8 @@ export const getSettings = cache(async (): Promise<Settings> => {
     tokenLost: !!row?.token && saved === null,
     inboundHash: row?.inbound_hash ?? null,
     logo: row?.logo_version ? `/logo?v=${row.logo_version}` : null,
+    prefs: { ...PREFS, ...row?.prefs },
+    lastTick: row?.tick ?? null,
   };
 });
 
@@ -61,6 +74,17 @@ export async function saveSettings(s: { name: string; addresses: string[]; accou
     [s.name, s.addresses.join(','), s.accountId, s.token ? seal(s.token, process.env.SETTINGS_KEY!) : null],
   );
 }
+
+/** Changes only what it's given. */
+export const savePrefs = (prefs: Partial<Prefs>) =>
+  query(
+    `INSERT INTO settings (id, prefs) VALUES (1, $1::text::jsonb)
+     ON CONFLICT (id) DO UPDATE SET prefs = coalesce(settings.prefs, '{}') || excluded.prefs`,
+    [JSON.stringify(prefs)],
+  );
+
+export const saveTick = () =>
+  query('INSERT INTO settings (id, last_tick) VALUES (1, now()) ON CONFLICT (id) DO UPDATE SET last_tick = now()');
 
 const sha256 = (s: string | Uint8Array) => createHash('sha256').update(s).digest('hex');
 
@@ -95,4 +119,12 @@ export async function newInboundKey(): Promise<string> {
 export function inboundHash(settings: Settings): string | null {
   const env = process.env.INBOUND_EMAIL_SECRET;
   return settings.inboundHash ?? (env ? sha256(env) : null);
+}
+
+/** Whether a request has the key that only our own Cloudflare Worker knows. */
+export function fromCloudflare(request: Request, settings: Settings): boolean {
+  const wanted = inboundHash(settings);
+  if (!wanted || DEMO) return false;
+  const key = (request.headers.get('authorization') ?? '').replace(/^Bearer /, '');
+  return timingSafeEqual(createHash('sha256').update(key).digest(), Buffer.from(wanted, 'hex'));
 }

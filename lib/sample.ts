@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { DOCX, PPTX, XLSX } from './sample-files';
 
 /** Made-up mail for the demo. */
@@ -6,7 +7,12 @@ type Sample = {
   to: 0 | 1;
   subject: string;
   hoursAgo: number;
-  folder?: 'inbox' | 'archive' | 'sent' | 'trash';
+  folder?: 'inbox' | 'archive' | 'sent' | 'spam' | 'trash';
+  labels?: number[];
+  /** Hours from now. Below zero, it's back already. */
+  snoozed?: number;
+  /** A newsletter, with a working-looking unsubscribe address. */
+  list?: boolean;
   unread?: boolean;
   starred?: boolean;
   suspicious?: boolean;
@@ -23,7 +29,7 @@ const INVOICE = "%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n2 0 obj<<
 
 const SAMPLES: Sample[] = [
   {
-    who: ['Priya Nair', 'priya@fernandfold.example'], to: 0, subject: 'Website for our paper studio',
+    who: ['Priya Nair', 'priya@fernandfold.example'], to: 0, subject: 'Website for our paper studio', labels: [0],
     hoursAgo: 0.4, unread: true, starred: true,
     messages: [
       { text: "Hi Sam,\n\nWe run a small paper goods studio and our site is three years out of date. We'd like a shop with about 40 products and a page for custom orders.\n\nDo you take on projects this size? We're hoping to launch in March.\n\nPriya" },
@@ -32,11 +38,11 @@ const SAMPLES: Sample[] = [
     ],
   },
   {
-    who: ['Marcus Bell', 'marcus@bellroofing.example'], to: 0, subject: 'Quote for a booking form', hoursAgo: 5, unread: true,
+    who: ['Marcus Bell', 'marcus@bellroofing.example'], to: 0, subject: 'Quote for a booking form', hoursAgo: 5, unread: true, labels: [0],
     messages: [{ text: 'Hello,\n\nCan you add a booking form to an existing WordPress site? Customers need to pick a day and upload photos of their roof.\n\nWhat would that cost?\n\nMarcus', files: [['job-list.xlsx', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', { base64: XLSX }], ['about-us.pptx', 'application/vnd.openxmlformats-officedocument.presentationml.presentation', { base64: PPTX }]] }],
   },
   {
-    who: ['Northside Hosting', 'billing@northside.example'], to: 1, subject: 'Your December invoice', hoursAgo: 20,
+    who: ['Northside Hosting', 'billing@northside.example'], to: 1, subject: 'Your December invoice', hoursAgo: 20, labels: [1],
     messages: [{
       text: 'Invoice 20418. Amount due: $14.00 on January 3.',
       html: '<div style="font-family:Arial;max-width:520px"><img src="https://northside.example/logo.png" width="120" alt="Northside"><h2 style="color:#1b4b8a">Your December invoice</h2><p>Hi Sam, your invoice is ready.</p><table cellpadding="8" style="border:1px solid #ddd;width:100%"><tr><td>Starter hosting</td><td align="right">$14.00</td></tr><tr><td><b>Due January 3</b></td><td align="right"><b>$14.00</b></td></tr></table><p><a href="https://northside.example/invoice">View invoice</a></p><script>document.body.innerHTML="script ran"</script></div>',
@@ -59,12 +65,42 @@ const SAMPLES: Sample[] = [
     who: ['Dana Cho', 'dana@chobakery.example'], to: 0, subject: 'The menu page looks great', hoursAgo: 260, folder: 'archive',
     messages: [{ text: 'Just wanted to say the new menu page looks great. Customers have already noticed.\n\nDana' }],
   },
+  {
+    who: ['The Layout Letter', 'hello@layoutletter.example'], to: 1, subject: 'Five grids worth borrowing', hoursAgo: 9, unread: true, list: true,
+    messages: [{
+      text: 'This week: five page grids worth borrowing, and why wide margins are back.',
+      html: '<div style="font-family:Georgia,serif;max-width:560px;margin:auto"><h1 style="font-size:26px">Five grids worth borrowing</h1><p>This week: five page grids worth borrowing, and why wide margins are back.</p><ol><li>The offset column</li><li>The quiet half</li><li>The ledger</li><li>The poster</li><li>The long read</li></ol><p style="color:#666;font-size:13px">You get this because you signed up at layoutletter.example.</p></div>',
+    }],
+  },
+  {
+    who: ['Tomás Vega', 'tomas@vegafurniture.example'], to: 0, subject: 'New photos for the shop', hoursAgo: 50, snoozed: 38, labels: [0],
+    messages: [{ text: "Hi Sam,\n\nThe photographer needs until Monday. I'll send the new shop photos then.\n\nTomás" }],
+  },
+  {
+    who: ['Lucky Prize Center', 'winner@prize.example'], to: 1, subject: 'You have been selected!!!', hoursAgo: 30, unread: true, folder: 'spam',
+    messages: [{ text: 'Congratulations! Reply within 24 hours to claim your prize.' }],
+  },
+  {
+    who: ['Ruth Adler', 'ruth@adlerbooks.example'], to: 0, subject: 'Opening hours on the site', hoursAgo: 30, labels: [0, 2],
+    messages: [
+      { text: 'Hi Sam,\n\nCould the site show our holiday hours? We close early on the 31st.\n\nRuth' },
+      { me: true, text: 'Hi Ruth,\n\nSure. What time on the 31st, and are you open on the 1st?\n\nSam' },
+      { text: 'We close at 3 on the 31st and stay closed on the 1st.\n\nRuth' },
+      { me: true, text: "Done. It's on the home page and the contact page now.\n\nSam" },
+      { text: 'Perfect, thank you! One more thing: can the phone number be bigger on mobile?\n\nRuth' },
+    ],
+  },
 ];
+
+const LABELS = [['Clients', 'green'], ['Money', 'orange'], ['This week', 'purple']];
 
 const q = (s: string | null) => (s === null ? 'NULL' : `'${s.replace(/'/g, "''")}'`);
 
-export const SAMPLE_SQL = SAMPLES.map((s, i) => {
-  const thread = `00000000-0000-4000-8000-${String(i + 1).padStart(12, '0')}`;
+const labelId = (n: number) => `00000000-0000-4000-b000-${String(n + 1).padStart(12, '0')}`;
+
+export const SAMPLE_SQL = LABELS.map(([name, color], i) => `INSERT INTO labels (id, name, color) VALUES ('${labelId(i)}', '${name}', '${color}');`).join('\n') + SAMPLES.map((s, i) => {
+  // Real ids are random, so these look it. They end up in links.
+  const thread = createHash('md5').update(s.subject).digest('hex').replace(/^(.{8})(.{4})(.{4})(.{4})/, '$1-$2-$3-$4-');
   const address = OURS[s.to];
   const last = s.messages.at(-1)!;
   const folder = s.folder ?? 'inbox';
@@ -75,12 +111,23 @@ export const SAMPLE_SQL = SAMPLES.map((s, i) => {
       const data = typeof content === 'string' ? `convert_to(${q(content)}, 'UTF8')` : `decode('${content.base64}', 'base64')`;
       return `INSERT INTO attachments (message_id, name, type, size, data) VALUES ('${id}', ${q(name)}, ${q(type)}, octet_length(${data}), ${data});`;
     }).join('\n');
-    return `INSERT INTO messages (id, thread_id, outgoing, from_name, from_addr, to_addrs, subject, body_text, body_html, message_id, suspicious, created_at)
+    return `INSERT INTO messages (id, thread_id, outgoing, from_name, from_addr, to_addrs, subject, body_text, body_html, message_id, suspicious, unsubscribe, unsubscribe_click, created_at)
       VALUES ('${id}', '${thread}', ${!!m.me}, ${q(m.me ? '' : s.who[0])}, ${q(m.me ? address : s.who[1])}, ${q(m.me ? s.who[1] : address)},
-        ${q(s.subject)}, ${q(m.text)}, ${q(m.html ?? null)}, '<${id}@demo>', ${!!s.suspicious}, ${at}); ${files}`;
+        ${q(s.subject)}, ${q(m.text)}, ${q(m.html ?? null)}, '<${id}@demo>', ${!!s.suspicious}, ${q(s.list ? `<https://${s.who[1].split('@')[1]}/unsubscribe>` : null)}, ${!!s.list}, ${at}); ${files}`;
   });
-  return `INSERT INTO threads (id, address, subject, who, snippet, folder, unread, starred, has_sent, last_at)
+  return `INSERT INTO threads (id, address, subject, who, snippet, folder, unread, starred, has_sent, snoozed_until, last_at)
     VALUES ('${thread}', '${address}', ${q(s.subject)}, ${q(folder === 'sent' ? s.who[1] : s.who[0])}, ${q(last.text.replace(/\s+/g, ' ').slice(0, 160))},
-      '${folder}', ${!!s.unread}, ${!!s.starred}, ${s.messages.some((m) => m.me)}, now() - interval '${s.hoursAgo * 60} minutes');
-    ${rows.join('\n')}`;
-}).join('\n');
+      '${folder}', ${!!s.unread}, ${!!s.starred}, ${s.messages.some((m) => m.me)},
+      ${s.snoozed === undefined ? 'NULL' : `now() + interval '${s.snoozed} hours'`}, now() - interval '${s.hoursAgo * 60} minutes');
+    ${rows.join('\n')}
+    ${(s.labels ?? []).map((l) => `INSERT INTO thread_labels VALUES ('${thread}', '${labelId(l)}');`).join('\n')}`;
+}).join('\n') + `
+INSERT INTO filters (query, actions) VALUES ('from:northside.example subject:invoice', '{"label": "${labelId(1)}"}');
+INSERT INTO spam_senders VALUES ('winner@prize.example');
+INSERT INTO templates (name, subject, html) VALUES
+  ('Asking for project details', 'A few questions about your project', '<div>Thanks for getting in touch. Before I can give you a price, could you tell me:</div><ul><li>What the site needs to do</li><li>When you would like it live</li><li>Two or three sites you like</li></ul>'),
+  ('Payment reminder', '', '<div>A quick reminder that this invoice is still open. If you have already paid, please ignore this.</div>');
+INSERT INTO drafts (id, kind, from_addr, to_addrs, cc_addrs, bcc_addrs, subject, html, state, send_at) VALUES
+  ('00000000-0000-4000-a000-000000000001', 'new', '${OURS[0]}', 'elena@ortizphoto.example', '', '', 'Dates for the spring shoot', '<div>Hi Elena,</div><div><br></div><div>I am planning the spring shoot. Are you free in the second week of April?</div>', 'draft', NULL),
+  ('00000000-0000-4000-a000-000000000002', 'new', '${OURS[0]}', 'dana@chobakery.example', '', '', 'Your site report for December', '<div>Hi Dana,</div><div><br></div><div>Here is how your site did in December. Visits to the <b>menu page</b> went up by a third.</div><div><br></div><div>Sam</div>', 'queued', now() + interval '3 days');
+INSERT INTO settings (id, prefs) VALUES (1, '{"tabs": true, "signatures": {"${OURS[0]}": "<div>Sam Rivera</div><div>Websites for small shops</div>"}}');`;

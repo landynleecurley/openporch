@@ -6,11 +6,17 @@ import { getSettings } from './settings';
 export type Outgoing = {
   from: string;
   to: string[];
+  cc?: string[];
+  bcc?: string[];
   subject: string;
   text: string;
+  html?: string;
   /** Message IDs of the conversation so far, oldest first. */
   refs: string[];
-  files: { name: string; type: string; data: string }[];
+  /** A file with a `contentId` is a picture placed in the text. */
+  files: { name: string; type: string; data: string; contentId?: string | null }[];
+  /** For replies the app writes itself. */
+  automatic?: boolean;
 };
 
 type CloudflareReply = {
@@ -34,11 +40,11 @@ function problem(status: number, code: number | undefined): string {
   return "The email wasn't sent. Try again in a moment.";
 }
 
-/** Sends through Cloudflare. `warning` means it went, but not to everyone. */
+/** Sends through Cloudflare. `refused` is anyone it didn't reach. */
 export async function send(
   mail: Outgoing,
-): Promise<{ ok: true; messageId: string; warning?: string } | { ok: false; error: string }> {
-  if (DEMO) return { ok: true, messageId: `<${randomUUID()}@demo>` };
+): Promise<{ ok: true; messageId: string; refused: string[] } | { ok: false; error: string }> {
+  if (DEMO) return { ok: true, messageId: `<${randomUUID()}@demo>`, refused: [] };
   const { name, accountId, token } = await getSettings();
   if (!accountId || !token) return { ok: false, error: "Sending isn't set up yet. Add your Cloudflare details in Settings." };
 
@@ -50,19 +56,24 @@ export async function send(
       headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
       body: JSON.stringify({
         from: name ? { address: mail.from, name } : mail.from,
-        to: mail.to,
+        ...(mail.to.length > 0 && { to: mail.to }),
+        ...(mail.cc?.length && { cc: mail.cc }),
+        ...(mail.bcc?.length && { bcc: mail.bcc }),
         subject: mail.subject,
         text: mail.text,
-        ...(mail.refs.length > 0 && {
-          headers: {
+        ...(mail.html && { html: mail.html }),
+        headers: {
+          ...(mail.refs.length > 0 && {
             'In-Reply-To': mail.refs.at(-1),
             // Long conversations would outgrow the header limit.
             References: mail.refs.slice(-20).join(' '),
-          },
-        }),
+          }),
+          ...(mail.automatic && { 'Auto-Submitted': 'auto-replied' }),
+        },
         ...(mail.files.length > 0 && {
           attachments: mail.files.map((f) => ({
-            content: f.data, filename: f.name, type: f.type, disposition: 'attachment',
+            content: f.data, filename: f.name, type: f.type,
+            ...(f.contentId ? { disposition: 'inline', content_id: f.contentId } : { disposition: 'attachment' }),
           })),
         }),
       }),
@@ -82,12 +93,12 @@ export async function send(
     return { ok: false, error: problem(res.status, data?.errors?.[0]?.code) };
   }
   const refused = [...(data.result?.permanent_bounces ?? []), ...(data.result?.suppressed_recipients ?? [])];
-  if (refused.length >= mail.to.length) {
+  if (refused.length >= mail.to.length + (mail.cc?.length ?? 0) + (mail.bcc?.length ?? 0)) {
     return { ok: false, error: `${refused.join(', ')} doesn't accept email.` };
   }
   return {
     ok: true,
     messageId: data.result?.message_id ?? `<${randomUUID()}@unknown>`,
-    ...(refused.length > 0 && { warning: `Sent, but not to ${refused.join(', ')}.` }),
+    refused,
   };
 }

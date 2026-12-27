@@ -1,11 +1,16 @@
 'use client';
 
+import { Button } from '@/components/ui/button';
+import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from '@/components/ui/empty';
+
 export default function ErrorPage({ reset }: { reset: () => void }) {
   return (
-    <main className="alone">
-      <h1>Your mail didn&apos;t load</h1>
-      <p>Nothing is lost. Try again in a moment.</p>
-      <button type="button" className="btn" onClick={reset}>Try again</button>
-    </main>
+    <Empty className="min-h-dvh">
+      <EmptyHeader>
+        <EmptyTitle>Your mail didn&apos;t load</EmptyTitle>
+        <EmptyDescription>Nothing is lost. Try again in a moment.</EmptyDescription>
+      </EmptyHeader>
+      <EmptyContent><Button type="button" onClick={reset}>Try again</Button></EmptyContent>
+    </Empty>
   );
 }

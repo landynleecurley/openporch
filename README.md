@@ -4,7 +4,7 @@ Open source email for your own domain. You run it on your own accounts: Cloudfla
 
 Each copy is one person's mailbox, with as many addresses and domains as you like.
 
-Built with Next.js, Postgres (Neon) and Cloudflare Email.
+Built with Next.js, shadcn/ui, Tailwind CSS, Postgres (Neon) and Cloudflare Email.
 
 > **Early version.** It has been tested with made-up mail and a stand-in for Cloudflare, not yet on a live domain. Try it on a domain you can spare first, and keep the backup copy on.
 
@@ -19,12 +19,25 @@ npm run demo
 
 Open http://localhost:3006. The demo uses made-up mail, needs no sign-in and sends nothing.
 
+## What it does
+
+It works the way Gmail does, down to the keyboard shortcuts (press `?`) and the links.
+
+- **Reading:** conversations, stars, labels, archive, snooze, mute, spam, trash, a Newsletters tab, and one-click unsubscribe. Pictures from the internet stay hidden until you ask for them.
+- **Finding:** Gmail's search words, such as `from:ann has:attachment before:2026/01/31`, or a form that writes them for you. Filters use the same words to label, archive, star or delete new mail.
+- **Writing:** formatting, pictures, attachments, drafts that save themselves, signatures, templates, undo send, scheduled send and vacation replies.
+- **Several addresses:** see them together, or one at a time like Gmail's accounts. `/mail/inbox` is everything, and `/mail/u/0/inbox` is your first address.
+- **On any screen:** light and dark, phone to desktop, and it can open email links from other sites.
+
+Not included: anything that belongs to Google (Meet, Chat, Drive, Gemini), spam detection that learns, confidential mode, and working offline.
+
 ## How mail moves
 
 1. Someone emails your domain, and Cloudflare Email Routing passes it to `workers/inbound.js`.
 2. The Worker posts it to `/api/inbound` and forwards a copy to a backup mailbox. If the app is down, the sender's server is asked to try again.
 3. The app saves the email and adds it to its conversation.
 4. Emails you write go out through Cloudflare Email Sending.
+5. Once a minute the Worker tells the app the time, so scheduled emails leave when they should.
 
 ## Attachments
 
@@ -42,10 +55,23 @@ You need a domain on Cloudflare, with Email Sending available on your plan, and 
 
 The email token is encrypted with `SETTINGS_KEY` before it is saved. The receiving key is shown once and only its hash is kept. Anyone who has that key can add mail to your inbox, so use a different one for each copy.
 
+## Updating
+
+Get the new code, run `npm run db:setup` again, then deploy. The setup only adds what's missing, so your mail stays. If `workers/inbound.js` changed, paste it into your Worker again and check that it still has its Cron Trigger.
+
+## Offer a demo
+
+Your sign-in page can link to a demo. Run it as a second copy of the app, so visitors never touch your mailbox:
+
+1. Deploy this repo again with `DEMO=1` and an empty Postgres database in `DEMO_DATABASE_URL`. Give it none of your other settings.
+2. In your own copy, set `DEMO_URL` to its address.
+
+Every visitor gets a mailbox of their own, which is deleted after a day.
+
 ## Limits
 
 - An email over 4 MB loses its last attachment here. The backup copy is complete.
-- Attachments you send can total 3 MB.
+- Attachments you send can total 18 MB in one email.
 - Mail from before you switched stays with your old provider.
 
 ## Checks

@@ -1,12 +1,11 @@
-'use client';
-
+import { LogOut } from 'lucide-react';
 import { signOutAction } from '@/app/actions';
-import { clearDrafts } from './SendForm';
+import { SidebarMenuButton } from '@/components/ui/sidebar';
 
-export function SignOut({ className }: { className: string }) {
+export function SignOut() {
   return (
-    <form action={signOutAction} onSubmit={clearDrafts} className={className}>
-      <button type="submit" className="link">Sign out</button>
+    <form action={signOutAction}>
+      <SidebarMenuButton type="submit" tooltip="Sign out"><LogOut /><span>Sign out</span></SidebarMenuButton>
     </form>
   );
 }

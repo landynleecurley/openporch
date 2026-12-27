@@ -63,4 +63,76 @@ export const SCHEMA = [
     ip          text NOT NULL,
     created_at  timestamptz NOT NULL DEFAULT now()
   )`,
+
+  // Added after the first version.
+  `ALTER TABLE threads ADD COLUMN IF NOT EXISTS muted boolean NOT NULL DEFAULT false`,
+  `ALTER TABLE threads ADD COLUMN IF NOT EXISTS snoozed_until timestamptz`,
+  // When it went to the trash or spam, which are emptied after 30 days.
+  `ALTER TABLE threads ADD COLUMN IF NOT EXISTS binned_at timestamptz`,
+  `ALTER TABLE threads DROP CONSTRAINT IF EXISTS threads_folder_check`,
+  `ALTER TABLE threads ADD CONSTRAINT threads_folder_check
+     CHECK (folder IN ('inbox', 'archive', 'sent', 'spam', 'trash'))`,
+  `ALTER TABLE messages ADD COLUMN IF NOT EXISTS bcc_addrs text NOT NULL DEFAULT ''`,
+  `ALTER TABLE messages ADD COLUMN IF NOT EXISTS unsubscribe text`,
+  `ALTER TABLE messages ADD COLUMN IF NOT EXISTS unsubscribe_click boolean NOT NULL DEFAULT false`,
+  `ALTER TABLE messages ADD COLUMN IF NOT EXISTS headers text`,
+  `ALTER TABLE messages ADD COLUMN IF NOT EXISTS undelivered text NOT NULL DEFAULT ''`,
+  `ALTER TABLE settings ADD COLUMN IF NOT EXISTS prefs jsonb`,
+  `ALTER TABLE settings ADD COLUMN IF NOT EXISTS last_tick timestamptz`,
+  `CREATE TABLE IF NOT EXISTS labels (
+    id     uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    name   text NOT NULL,
+    color  text NOT NULL
+  )`,
+  `CREATE UNIQUE INDEX IF NOT EXISTS labels_name ON labels (lower(name))`,
+  `CREATE TABLE IF NOT EXISTS thread_labels (
+    thread_id  uuid NOT NULL REFERENCES threads(id) ON DELETE CASCADE,
+    label_id   uuid NOT NULL REFERENCES labels(id) ON DELETE CASCADE,
+    PRIMARY KEY (thread_id, label_id)
+  )`,
+  `CREATE INDEX IF NOT EXISTS thread_labels_label ON thread_labels (label_id)`,
+  `CREATE TABLE IF NOT EXISTS filters (
+    id          uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    query       text NOT NULL,
+    actions     jsonb NOT NULL,
+    created_at  timestamptz NOT NULL DEFAULT now()
+  )`,
+  `CREATE TABLE IF NOT EXISTS spam_senders (address text PRIMARY KEY)`,
+  `CREATE TABLE IF NOT EXISTS templates (
+    id       uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    name     text NOT NULL,
+    subject  text NOT NULL,
+    html     text NOT NULL
+  )`,
+  `CREATE TABLE IF NOT EXISTS drafts (
+    id          uuid PRIMARY KEY,
+    kind        text NOT NULL CHECK (kind IN ('new', 'reply', 'forward')),
+    thread_id   uuid REFERENCES threads(id) ON DELETE CASCADE,
+    quote_of    uuid REFERENCES messages(id) ON DELETE SET NULL,
+    quote       boolean NOT NULL DEFAULT true,
+    from_addr   text NOT NULL,
+    to_addrs    text NOT NULL,
+    cc_addrs    text NOT NULL,
+    bcc_addrs   text NOT NULL,
+    subject     text NOT NULL,
+    html        text NOT NULL,
+    state       text NOT NULL DEFAULT 'draft' CHECK (state IN ('draft', 'queued', 'sending', 'failed')),
+    send_at     timestamptz,
+    error       text,
+    updated_at  timestamptz NOT NULL DEFAULT now()
+  )`,
+  `CREATE INDEX IF NOT EXISTS drafts_thread ON drafts (thread_id)`,
+  `CREATE TABLE IF NOT EXISTS draft_files (
+    id          uuid PRIMARY KEY,
+    draft_id    uuid NOT NULL REFERENCES drafts(id) ON DELETE CASCADE,
+    name        text NOT NULL,
+    type        text NOT NULL,
+    content_id  text,
+    data        bytea NOT NULL
+  )`,
+  `CREATE INDEX IF NOT EXISTS draft_files_draft ON draft_files (draft_id)`,
+  `CREATE TABLE IF NOT EXISTS vacation_replies (
+    address  text PRIMARY KEY,
+    sent_at  timestamptz NOT NULL DEFAULT now()
+  )`,
 ];

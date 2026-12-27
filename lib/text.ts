@@ -56,6 +56,7 @@ export function splitQuoted(text: string): { fresh: string; quoted: string } {
   return fresh ? { fresh, quoted: lines.slice(at).join('\n').trim() } : { fresh: text.trim(), quoted: '' };
 }
 
+export const forwardSubject = (subject: string) => (/^fwd?:/i.test(subject) ? subject : `Fwd: ${subject}`);
 export const replySubject = (subject: string) => (/^re:/i.test(subject) ? subject : `Re: ${subject}`);
 
 /** Message IDs in a References or In-Reply-To header, newest last. */
@@ -72,8 +73,10 @@ export function failedChecks(firstAuthResults: string | undefined): boolean {
   return /\bdmarc=fail\b/i.test(firstAuthResults);
 }
 
-/** All attachments on one email. Next to Vercel's 4.5 MB cap on a request. */
-export const MAX_FILES_BYTES = 3_000_000;
+/** All attachments on one email. Cloudflare takes 25 MB, and encoding adds a third. */
+export const MAX_FILES_BYTES = 18_000_000;
+/** Files are uploaded in pieces, because Vercel takes 4.5 MB at a time. */
+export const UPLOAD_PIECE = 3_000_000;
 
 export const LOGO_TYPES = ['image/png', 'image/jpeg', 'image/webp', 'image/svg+xml'];
 export const MAX_LOGO_BYTES = 500_000;
@@ -92,4 +95,43 @@ export function fileSize(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
   return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
+}
+
+export type Unsubscribe = { way: 'click' | 'email' | 'page'; to: string };
+
+/** How a List-Unsubscribe header wants to be used: one click if it can, then email, then its page. */
+export function unsubscribeWay(header: string | null, click: boolean): Unsubscribe | null {
+  const targets = (header ?? '').match(/<[^<>\s]+>/g)?.map((t) => t.slice(1, -1)) ?? [];
+  const page = targets.find((t) => /^https:\/\//i.test(t));
+  const email = targets.find((t) => /^mailto:/i.test(t));
+  if (page && click) return { way: 'click', to: page };
+  if (email) return { way: 'email', to: email };
+  return page ? { way: 'page', to: page } : null;
+}
+
+/** The address, subject and text in a mailto: link. */
+export function parseMailto(link: string): { to: string; cc: string; bcc: string; subject: string; body: string } | null {
+  try {
+    const url = new URL(link);
+    if (url.protocol !== 'mailto:') return null;
+    const get = (key: string) => [...url.searchParams].find(([k]) => k.toLowerCase() === key)?.[1] ?? '';
+    // "+" is an ordinary character in these links, not a space.
+    url.search = url.search.replace(/\+/g, '%2B');
+    const to = [decodeURIComponent(url.pathname), get('to')].filter(Boolean).join(', ');
+    return { to, cc: get('cc'), bcc: get('bcc'), subject: oneLine(get('subject')), body: get('body') };
+  } catch {
+    return null;
+  }
+}
+
+/** Mail that a person didn't write, which a vacation reply must never answer. */
+export function isAutomatic(header: (key: string) => string | undefined, from: string): boolean {
+  const auto = header('auto-submitted')?.trim().toLowerCase();
+  return (
+    (!!auto && !auto.startsWith('no')) ||
+    /^(bulk|list|junk|auto_reply)$/i.test(header('precedence')?.trim() ?? '') ||
+    ['list-id', 'list-unsubscribe', 'x-autoreply', 'x-autorespond', 'x-auto-response-suppress', 'feedback-id'].some((k) => header(k) !== undefined) ||
+    header('return-path')?.trim() === '<>' ||
+    /^(no-?_?reply|do-?_?not-?_?reply|mailer-daemon|postmaster|bounces?|notifications?|alerts?)\b/i.test(from)
+  );
 }

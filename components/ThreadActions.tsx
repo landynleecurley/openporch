@@ -1,63 +1,67 @@
 'use client';
 
 import { useEffect, useTransition } from 'react';
+import { Archive, Clock, EllipsisVertical, Inbox, Mail as MailIcon, OctagonAlert, Star, Trash2 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
-import { Archive, Inbox, MailOpen, Star, Trash2 } from 'lucide-react';
-import { changeThreadAction, deleteThreadAction } from '@/app/actions';
-import type { Change } from '@/lib/mailbox';
+import { changeThreadsAction, deleteThreadsAction } from '@/app/actions';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
+import type { ThreadRow } from '@/lib/types';
+import { LabelMenu } from './LabelMenu';
+import { useMail } from './Mail';
+import { Tool } from './Tool';
+import { SnoozeMenu } from './WhenMenu';
 
-export function ThreadActions({ id, folder, unread, starred, back }: {
-  id: string; folder: string; unread: boolean; starred: boolean; back: string;
-}) {
+/** The buttons above an open conversation. */
+export function ThreadActions({ thread: t, back }: { thread: ThreadRow; back: string }) {
+  const mail = useMail();
   const router = useRouter();
   const [pending, start] = useTransition();
+  const { id, folder } = t;
+  const bin = folder === 'trash' || folder === 'spam';
+  const busy = pending || mail.acting.includes(id);
 
-  // Opening it is reading it. Only once, so "Mark unread" sticks.
+  // Opening it is reading it. Only once, so "Mark as unread" sticks.
   useEffect(() => {
-    if (unread) void changeThreadAction(id, 'read');
+    if (t.unread) void changeThreadsAction([id], 'read');
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]);
 
-  const change = (to: Change, leave: boolean) =>
+  const erase = async () => {
+    if (!(await mail.confirm({ title: 'Delete this conversation for good?', text: "This can't be undone.", yes: 'Delete for good', bad: true }))) return;
     start(async () => {
-      await changeThreadAction(id, to);
-      if (leave) router.push(back);
+      await deleteThreadsAction([id]);
+      router.push(back);
     });
+  };
 
   return (
-    <div className="actions">
-      <button type="button" className="icon" disabled={pending} aria-pressed={starred} aria-label="Star" title="Star"
-        onClick={() => change(starred ? 'unstar' : 'star', false)}>
-        <Star size={18} fill={starred ? 'currentColor' : 'none'} aria-hidden />
-      </button>
-      <button type="button" className="icon" disabled={pending} aria-label="Mark unread" title="Mark unread"
-        onClick={() => change('unread', true)}>
-        <MailOpen size={18} aria-hidden />
-      </button>
-      {folder === 'inbox' || folder === 'sent' ? (
-        <button type="button" className="icon" disabled={pending} aria-label="Archive" title="Archive"
-          onClick={() => change('archive', true)}>
-          <Archive size={18} aria-hidden />
-        </button>
-      ) : (
-        <button type="button" className="icon" disabled={pending} aria-label="Move to inbox" title="Move to inbox"
-          onClick={() => change('inbox', true)}>
-          <Inbox size={18} aria-hidden />
-        </button>
-      )}
-      {folder === 'trash' ? (
-        <button type="button" className="btn danger" disabled={pending}
-          onClick={() => {
-            if (confirm('Delete this conversation for good? This cannot be undone.')) start(() => deleteThreadAction(id));
-          }}>
-          Delete for good
-        </button>
-      ) : (
-        <button type="button" className="icon" disabled={pending} aria-label="Move to trash" title="Move to trash"
-          onClick={() => change('trash', true)}>
-          <Trash2 size={18} aria-hidden />
-        </button>
-      )}
+    <div className="flex items-center max-md:ml-auto">
+      <Tool label={t.starred ? 'Remove star' : 'Star'} keys="s" disabled={busy} aria-pressed={t.starred} onClick={() => mail.act([id], t.starred ? 'unstar' : 'star')}><Star fill={t.starred ? 'currentColor' : 'none'} /></Tool>
+      {folder === 'inbox' || folder === 'sent'
+        ? <Tool label="Archive" keys="e" disabled={busy} onClick={() => mail.act([id], 'archive')}><Archive /></Tool>
+        : <Tool label={folder === 'spam' ? 'Not spam' : 'Move to inbox'} disabled={busy} onClick={() => mail.act([id], 'inbox')}><Inbox /></Tool>}
+      {!bin && <Tool label="Report spam" keys="!" disabled={busy} className="max-sm:hidden" onClick={() => mail.act([id], 'spam')}><OctagonAlert /></Tool>}
+      {folder !== 'trash' && <Tool label="Move to trash" keys="#" disabled={busy} onClick={() => mail.act([id], 'trash')}><Trash2 /></Tool>}
+      <Tool label="Mark as unread" keys="U" disabled={busy} onClick={() => mail.act([id], 'unread')}><MailIcon /></Tool>
+      {!bin && <SnoozeMenu onPick={(at) => mail.act([id], 'snooze', at)}><Tool label="Snooze" keys="b" disabled={busy}><Clock /></Tool></SnoozeMenu>}
+      <LabelMenu target={[id]} threads={[t]} />
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild><Tool label="More" disabled={busy}><EllipsisVertical /></Tool></DropdownMenuTrigger>
+        <DropdownMenuContent align="end">
+          {!bin && <DropdownMenuItem className="sm:hidden" onSelect={() => mail.act([id], 'spam')}>Report spam</DropdownMenuItem>}
+          <DropdownMenuItem onSelect={() => mail.act([id], t.muted ? 'unmute' : 'mute')}>{t.muted ? 'Unmute' : 'Mute'}</DropdownMenuItem>
+          {/* After the menu has gone, so it isn't printed. */}
+          <DropdownMenuItem onSelect={() => setTimeout(() => print(), 250)}>Print</DropdownMenuItem>
+          <DropdownMenuItem onSelect={() => router.push(`/mail/settings/organizing?filter=${encodeURIComponent(`from:${t.who.includes(' ') ? `"${t.who}"` : t.who}`)}`)}>Filter messages like this</DropdownMenuItem>
+          {bin && (
+            <>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem variant="destructive" onSelect={() => void erase()}>Delete for good</DropdownMenuItem>
+            </>
+          )}
+        </DropdownMenuContent>
+      </DropdownMenu>
+      <button type="button" hidden data-key="m" onClick={() => mail.act([id], t.muted ? 'unmute' : 'mute')} />
     </div>
   );
 }

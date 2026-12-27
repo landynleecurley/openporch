@@ -1,31 +1,29 @@
 import 'server-only';
 import { neon } from '@neondatabase/serverless';
 import type { PGlite } from '@electric-sql/pglite';
-import { SCHEMA } from './schema';
 import { DEMO } from './config';
+import { queryDemo } from './demo';
+import { SCHEMA } from './schema';
 
 /*
  * Neon when DATABASE_URL is set. Otherwise Postgres running inside this
- * process: in memory for the demo, in .data for local development.
+ * process, kept in .data. The demo has a database of its own.
  */
 
 const store = globalThis as unknown as { localDb?: Promise<PGlite> };
 
 async function openLocal(): Promise<PGlite> {
   const { PGlite } = await import('@electric-sql/pglite');
-  const db = DEMO ? new PGlite() : new PGlite('.data');
+  const db = new PGlite('.data');
   for (const statement of SCHEMA) await db.exec(statement);
-  if (DEMO) {
-    const { SAMPLE_SQL } = await import('./sample');
-    await db.exec(SAMPLE_SQL);
-  }
   return db;
 }
 
 export async function query<T>(text: string, params: unknown[] = []): Promise<T[]> {
+  if (DEMO) return queryDemo<T>(text, params);
   const url = process.env.DATABASE_URL;
-  if (url && !DEMO) return (await neon(url).query(text, params)) as T[];
-  if (process.env.VERCEL && !DEMO) throw new Error('DATABASE_URL is not set');
+  if (url) return (await neon(url).query(text, params)) as T[];
+  if (process.env.VERCEL) throw new Error('DATABASE_URL is not set');
   store.localDb ??= openLocal();
   return (await (await store.localDb).query<T>(text, params)).rows;
 }

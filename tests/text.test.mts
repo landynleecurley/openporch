@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { checkPassword, checkTotp, hashPassword, newTotpSecret, totp } from '../lib/credentials.ts';
-import { failedChecks, htmlToText, logoType, messageIds, parseRecipients, replySubject, shortAddress, splitQuoted } from '../lib/text.ts';
+import { failedChecks, htmlToText, isAutomatic, logoType, messageIds, parseMailto, parseRecipients, replySubject, shortAddress, splitQuoted, unsubscribeWay } from '../lib/text.ts';
 
 test('addresses are shortened unless two domains share the name', () => {
   const all = ['hello@one.com', 'hello@two.com', 'sales@one.com'];
@@ -62,4 +62,33 @@ test('headers', () => {
   assert.ok(failedChecks('mx.cloudflare.net; dkim=none; dmarc=fail header.from=x.co'));
   assert.ok(!failedChecks('mx.cloudflare.net; dmarc=pass'));
   assert.ok(!failedChecks('evil.example; dmarc=fail'));
+});
+
+test('unsubscribing', () => {
+  const both = '<mailto:off@list.test?subject=stop>, <https://list.test/off>';
+  assert.deepEqual(unsubscribeWay(both, true), { way: 'click', to: 'https://list.test/off' });
+  assert.deepEqual(unsubscribeWay(both, false), { way: 'email', to: 'mailto:off@list.test?subject=stop' });
+  assert.deepEqual(unsubscribeWay('<https://list.test/off>', false), { way: 'page', to: 'https://list.test/off' });
+  assert.equal(unsubscribeWay('<http://list.test/off>', true), null);
+  assert.equal(unsubscribeWay('<javascript:alert(1)>', true), null);
+  assert.equal(unsubscribeWay(null, true), null);
+});
+
+test('email links', () => {
+  assert.deepEqual(parseMailto('mailto:a+b@x.co?cc=c@x.co&Subject=Hi%20there&body=1+1'), { to: 'a+b@x.co', cc: 'c@x.co', bcc: '', subject: 'Hi there', body: '1+1' });
+  assert.equal(parseMailto('mailto:a@x.co?subject=one%0D%0ABcc:%20evil@x.co')!.subject.includes('\n'), false);
+  assert.equal(parseMailto('https://x.co'), null);
+  assert.equal(parseMailto('nonsense'), null);
+});
+
+test('mail nobody should be answered for', () => {
+  const auto = (h: Record<string, string>, from = 'ann@x.co') => isAutomatic((k) => h[k], from);
+  assert.equal(auto({}), false);
+  assert.equal(auto({ 'auto-submitted': 'no' }), false);
+  assert.equal(auto({ 'auto-submitted': 'auto-replied' }), true);
+  assert.equal(auto({ precedence: 'bulk' }), true);
+  assert.equal(auto({ 'list-id': '<news.x.co>' }), true);
+  assert.equal(auto({ 'return-path': '<>' }), true);
+  for (const from of ['no-reply@x.co', 'noreply@x.co', 'mailer-daemon@x.co', 'bounce@x.co']) assert.equal(auto({}, from), true, from);
+  assert.equal(auto({}, 'norepta@x.co'), false);
 });

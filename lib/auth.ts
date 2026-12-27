@@ -5,6 +5,7 @@ import { redirect } from 'next/navigation';
 import { DEMO } from './config';
 import { checkPassword, checkTotp } from './credentials';
 import { query } from './db';
+import { visitor } from './demo';
 
 const COOKIE = process.env.NODE_ENV === 'production' ? '__Host-session' : 'inbox_session';
 const DAYS = 14;
@@ -13,7 +14,7 @@ const MAX_FAILURES = 8;
 const sha256 = (s: string) => createHash('sha256').update(s).digest('hex');
 
 export async function isSignedIn(): Promise<boolean> {
-  if (DEMO) return true;
+  if (DEMO) return (await visitor()) !== null;
   const token = (await cookies()).get(COOKIE)?.value;
   if (!token) return false;
   const rows = await query('SELECT 1 FROM sessions WHERE token_hash = $1 AND expires_at > now()', [

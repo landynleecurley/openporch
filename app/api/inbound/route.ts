@@ -1,10 +1,12 @@
-import { createHash, timingSafeEqual } from 'node:crypto';
+import { createHash } from 'node:crypto';
 import { revalidatePath } from 'next/cache';
+import { after } from 'next/server';
 import PostalMime, { type Address } from 'postal-mime';
+import { answerWhileAway } from '@/lib/automatic';
+import { getThread, runFilters, saveMessage } from '@/lib/mailbox';
 import { DEMO } from '@/lib/config';
-import { saveMessage } from '@/lib/mailbox';
-import { getSettings, inboundHash } from '@/lib/settings';
-import { EMAIL_RE, clean, failedChecks, htmlToText, messageIds, oneLine } from '@/lib/text';
+import { fromCloudflare, getSettings } from '@/lib/settings';
+import { EMAIL_RE, clean, failedChecks, htmlToText, isAutomatic, messageIds, oneLine } from '@/lib/text';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 30;
@@ -16,12 +18,6 @@ const MAX_BYTES = 4_200_000;
 const MAX_TEXT = 200_000;
 const MAX_HTML = 1_500_000;
 
-function authorized(request: Request, wanted: string | null): boolean {
-  if (!wanted || DEMO) return false;
-  const key = (request.headers.get('authorization') ?? '').replace(/^Bearer /, '');
-  return timingSafeEqual(createHash('sha256').update(key).digest(), Buffer.from(wanted, 'hex'));
-}
-
 const list = (addresses: Address[] | undefined) =>
   (addresses ?? [])
     .flatMap((a) => (a.group ? a.group : [a]))
@@ -30,9 +26,16 @@ const list = (addresses: Address[] | undefined) =>
     .join(', ')
     .slice(0, 2000);
 
+/** The top of the email, kept for "Show original". */
+function headersOf(raw: Buffer): string {
+  const end = raw.subarray(0, 100_000).toString('latin1').search(/\r?\n\r?\n/);
+  return clean(raw.subarray(0, end < 0 ? 0 : end).toString('utf8')).slice(0, 50_000);
+}
+
 export async function POST(request: Request) {
+  if (DEMO) return Response.json({ error: 'Not in the demo' }, { status: 404 });
   const settings = await getSettings();
-  if (!authorized(request, inboundHash(settings))) return Response.json({ error: 'Unauthorized' }, { status: 401 });
+  if (!fromCloudflare(request, settings)) return Response.json({ error: 'Unauthorized' }, { status: 401 });
   const raw = Buffer.from(await request.arrayBuffer());
   if (raw.length === 0 || raw.length > MAX_BYTES) {
     return Response.json({ error: 'Bad size' }, { status: 413 });
@@ -48,9 +51,14 @@ export async function POST(request: Request) {
   const text = (clean(email.text) || htmlToText(html ?? '')).slice(0, MAX_TEXT);
   const replyTo = clean(email.replyTo?.[0]?.address);
 
+  const address = settings.addresses.includes(sentTo) ? sentTo : (settings.addresses[0] ?? sentTo);
+  const suspicious = failedChecks(header('authentication-results'));
+  const messageId = clean(email.messageId) || `<${createHash('sha256').update(raw).digest('hex')}@no-id>`;
+  const refs = [...new Set([...messageIds(email.references), ...messageIds(email.inReplyTo)])].slice(-50);
+
   const saved = await saveMessage({
     outgoing: false,
-    address: settings.addresses.includes(sentTo) ? sentTo : (settings.addresses[0] ?? sentTo),
+    address,
     fromName: oneLine(clean(email.from?.name)).slice(0, 200),
     fromAddr: from.slice(0, 320) || 'unknown sender',
     replyTo: EMAIL_RE.test(replyTo) && replyTo.toLowerCase() !== from.toLowerCase() ? replyTo : null,
@@ -60,9 +68,12 @@ export async function POST(request: Request) {
     text,
     html,
     // The same email delivered twice is saved once.
-    messageId: clean(email.messageId) || `<${createHash('sha256').update(raw).digest('hex')}@no-id>`,
-    refs: [...new Set([...messageIds(email.references), ...messageIds(email.inReplyTo)])].slice(-50),
-    suspicious: failedChecks(header('authentication-results')),
+    messageId,
+    refs,
+    suspicious,
+    unsubscribe: header('list-unsubscribe')?.slice(0, 2000) || null,
+    unsubscribeClick: /^\s*List-Unsubscribe=One-Click\s*$/i.test(header('list-unsubscribe-post') ?? ''),
+    headers: headersOf(raw),
     files: email.attachments.map((a, i) => {
       const data = String(a.content);
       const broken = cutShort && i === email.attachments.length - 1;
@@ -75,6 +86,22 @@ export async function POST(request: Request) {
       };
     }),
   });
-  if (saved) revalidatePath('/', 'layout');
+  if (saved) {
+    // The email is safe by now, so trouble here mustn't ask for it to be delivered again.
+    try {
+      await runFilters(saved.id, saved.threadId);
+    } catch (err) {
+      console.error('Filters failed', err);
+    }
+    const direct = `${list(email.to)}, ${list(email.cc)}`.toLowerCase().split(', ').includes(address);
+    if (direct && !suspicious && EMAIL_RE.test(from) && !isAutomatic(header, from)) {
+      after(async () => {
+        const now = await getThread(saved.threadId);
+        if (!now || now.thread.folder === 'spam' || now.thread.folder === 'trash') return;
+        await answerWhileAway({ from: EMAIL_RE.test(replyTo) ? replyTo : from, to: address, subject: clean(email.subject), messageId, refs });
+      });
+    }
+    revalidatePath('/', 'layout');
+  }
   return Response.json({ saved: !!saved });
 }

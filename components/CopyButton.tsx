@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { Check, Copy } from 'lucide-react';
+import { Button } from '@/components/ui/button';
 
 export function CopyButton({ text, children }: { text: string; children: string }) {
   const [state, setState] = useState<'copied' | 'failed' | null>(null);
@@ -15,9 +16,9 @@ export function CopyButton({ text, children }: { text: string; children: string 
     setTimeout(() => setState(null), 2500);
   };
   return (
-    <button type="button" className="btn btn-small" onClick={copy}>
-      {state === 'copied' ? <Check size={15} aria-hidden /> : <Copy size={15} aria-hidden />}
+    <Button type="button" variant="outline" size="sm" onClick={copy}>
+      {state === 'copied' ? <Check /> : <Copy />}
       <span aria-live="polite">{state === 'copied' ? 'Copied' : state === 'failed' ? "Couldn't copy" : children}</span>
-    </button>
+    </Button>
   );
 }

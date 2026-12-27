@@ -3,8 +3,12 @@
 import { useEffect, useState } from 'react';
 import type { OfficeResult } from '@/lib/office.worker';
 import type { AttachmentRow } from '@/lib/types';
+import { cn } from '@/lib/utils';
 
 const TIME_LIMIT = 15_000;
+
+/** Every file gets the same box, whatever is inside it. Opened large, it fills the window. */
+export const SHOWN = 'block h-50 w-full border-b bg-muted in-data-large:h-full in-data-large:border-0';
 
 /** The file is only HTML by now, but it's still a stranger's: no scripts, no network. */
 const page = (html: string) => `<!doctype html><html><head><meta charset="utf-8">
@@ -58,7 +62,7 @@ export function OfficePreview({ file, still, onFail, fallback }: {
     };
   }, [file.id, onFail]);
 
-  if (!result) return <div className="shown shown-none" role="status">Opening {file.name}…</div>;
+  if (!result) return <div className={cn(SHOWN, 'grid place-items-center px-5 text-center text-muted-foreground')} role="status">Opening {file.name}…</div>;
   if ('problem' in result) return fallback(result.problem);
   return (
     <iframe
@@ -67,7 +71,7 @@ export function OfficePreview({ file, still, onFail, fallback }: {
       referrerPolicy="no-referrer"
       scrolling={still ? 'no' : undefined}
       srcDoc={page(result.html)}
-      className="shown shown-office"
+      className={cn(SHOWN, 'bg-white')}
     />
   );
 }

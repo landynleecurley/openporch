@@ -1,81 +1,118 @@
+'use client';
+
+import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { ArrowLeft, ShieldAlert } from 'lucide-react';
-import type { MessageRow, ThreadRow } from '@/lib/types';
-import { Attachment } from './Attachment';
-import { MessageBody } from './MessageBody';
-import { SendForm } from './SendForm';
+import { ArrowLeft, CornerUpLeft, Forward, ReplyAll, X } from 'lucide-react';
+import { startForwardAction } from '@/app/writing';
+import { Button } from '@/components/ui/button';
+import { FieldError } from '@/components/ui/field';
+import { forwardSubject, replySubject } from '@/lib/text';
+import { placeLink } from '@/lib/links';
+import type { Draft, MessageRow, ThreadRow } from '@/lib/types';
+import { sayWhen } from '@/lib/when';
+import { LabelChip } from './LabelChip';
+import { type Start, newId, useMail, useWhere, withSignature } from './Mail';
+import { Message } from './Message';
 import { ThreadActions } from './ThreadActions';
-import { Time } from './Time';
+import { Tool } from './Tool';
+import { Writer } from './Writer';
 
-/** Who a reply goes to: whoever last wrote, or whoever we last wrote to. */
-function replyTo(messages: MessageRow[]): string {
-  const theirs = messages.findLast((m) => !m.outgoing);
-  return theirs ? (theirs.replyTo ?? theirs.fromAddr) : (messages.at(-1)?.toAddrs ?? '');
+const list = (s: string) => s.split(/[,\s]+/).filter(Boolean);
+
+/** Who gets a reply. Replying to all keeps everyone where they were, minus you. */
+function recipients(m: MessageRow, all: boolean, ours: string[]): { to: string; cc: string } {
+  const main = m.outgoing ? list(m.toAddrs) : [m.replyTo ?? m.fromAddr];
+  const seen = new Set(main.map((a) => a.toLowerCase()));
+  const others = (addresses: string) =>
+    list(addresses).filter((a) => {
+      const key = a.toLowerCase();
+      if (ours.includes(key) || seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+  if (!all) return { to: main.join(', '), cc: '' };
+  return { to: [...main, ...(m.outgoing ? [] : others(m.toAddrs))].join(', '), cc: others(m.ccAddrs).join(', ') };
 }
 
-/** Everyone else on the latest email, for Reply all. */
-function everyone(messages: MessageRow[], to: string, ours: string[]): string | undefined {
-  const last = messages.at(-1);
-  if (!last) return undefined;
-  const all = [to, last.toAddrs, last.ccAddrs].join(',').split(/[,\s]+/).filter(Boolean);
-  const others = all.filter(
-    (a, i) =>
-      !ours.includes(a.toLowerCase()) &&
-      all.findIndex((b) => b.toLowerCase() === a.toLowerCase()) === i,
-  );
-  return others.length > to.split(',').length ? others.join(', ') : undefined;
-}
-
-export function Conversation({ thread, messages, addresses, back }: {
-  thread: ThreadRow; messages: MessageRow[]; addresses: string[]; back: string;
+export function Conversation({ thread, messages, draft, back }: {
+  thread: ThreadRow; messages: MessageRow[]; draft: Draft | null; back: string;
 }) {
-  const to = replyTo(messages);
+  const mail = useMail();
+  const { user } = useWhere();
+  const [writing, setWriting] = useState<Start | null>(draft);
+  const [failed, setFailed] = useState(false);
+  const writer = useRef<HTMLDivElement>(null);
+  const elsewhere = writing !== null && mail.writing.includes(writing.id);
+  // What the buttons at the bottom answer: the last thing someone else wrote.
+  const last = messages.findLast((m) => !m.outgoing) ?? messages.at(-1)!;
+  const everyone = recipients(last, true, mail.addresses);
+  const hasOthers = list(`${everyone.to},${everyone.cc}`).length > list(recipients(last, false, mail.addresses).to).length;
+
+  const reply = async (m: MessageRow, how: 'reply' | 'all' | 'forward') => {
+    setFailed(false);
+    const from = mail.addresses.includes(thread.address) ? thread.address : mail.addresses[0];
+    const start: Start = {
+      id: newId(), kind: how === 'forward' ? 'forward' : 'reply', threadId: thread.id, quoteOf: m.id, quote: true, from: from ?? '',
+      ...(how === 'forward' ? { to: '', cc: '' } : recipients(m, how === 'all', mail.addresses)), bcc: '',
+      subject: (how === 'forward' ? forwardSubject : replySubject)(thread.subject || '(no subject)'),
+      html: withSignature(mail.prefs.signatures[from]), error: null, files: [],
+    };
+    if (how !== 'forward') return setWriting(start);
+    // The files come along, and those are on the server.
+    const ready = await startForwardAction(start).catch(() => null);
+    if (ready) setWriting(ready);
+    else setFailed(true);
+  };
+  const writingId = writing?.id;
+  useEffect(() => {
+    if (writingId && writingId !== draft?.id) writer.current?.scrollIntoView({ block: 'nearest' });
+  }, [writingId, draft?.id]);
+
   return (
-    <article className="convo">
-      <div className="bar">
-        <Link href={back} className="icon back" aria-label="Back to the list">
-          <ArrowLeft size={18} aria-hidden />
-        </Link>
-        <ThreadActions id={thread.id} folder={thread.folder} unread={thread.unread} starred={thread.starred} back={back} />
+    <article data-convo className="min-h-0 min-w-0 overflow-y-auto print:overflow-visible">
+      <div data-convo-bar className="sticky top-0 z-10 flex h-14 items-center border-b bg-background px-2 md:px-4 print:hidden">
+        <Tool asChild label="Back to the list" keys="u" className="md:hidden"><Link href={back}><ArrowLeft /></Link></Tool>
+        <ThreadActions thread={thread} back={back} />
       </div>
-      <h2>{thread.subject || '(no subject)'}</h2>
-      <ol className="messages">
-        {messages.map((m) => (
-          <li key={m.id} className={m.outgoing ? 'message mine' : 'message'}>
-            <header>
-              <div>
-                <strong>{m.outgoing ? 'You' : m.fromName || m.fromAddr}</strong>
-                <span className="addr">
-                  {m.outgoing ? m.fromAddr : m.fromName && m.fromAddr} to {m.toAddrs}
-                  {m.ccAddrs && `, copied to ${m.ccAddrs}`}
-                </span>
-              </div>
-              <Time at={m.at} long />
-            </header>
-            {m.suspicious && (
-              <p className="warning">
-                <ShieldAlert size={18} aria-hidden />
-                <span>This may not really be from {m.fromAddr}. Don&apos;t open links or send any details.</span>
-              </p>
-            )}
-            <MessageBody text={m.text} html={m.html} files={m.attachments} />
-            {m.attachments.length > 0 && (
-              <ul className="files">
-                {m.attachments.map((f) => (
-                  <Attachment key={f.id} file={f} inBody={!!f.contentId && !!m.html?.includes(`cid:${f.contentId}`)} />
-                ))}
-              </ul>
-            )}
-          </li>
-        ))}
-      </ol>
-      <SendForm
-        threadId={thread.id}
-        addresses={addresses}
-        from={thread.address}
-        to={to}
-        everyone={everyone(messages, to, addresses)}
-      />
+      <div className="max-w-3xl px-4 pb-12 md:px-7">
+        <h2 className="pt-6 pb-2 text-2xl/tight font-semibold tracking-tight text-balance wrap-anywhere">{thread.subject || '(no subject)'}</h2>
+        {(thread.labels.length > 0 || thread.muted || (thread.snoozedUntil ?? 0) > 0) && (
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 pb-2 text-sm text-muted-foreground">
+            {thread.labels.map((l) => (
+              <LabelChip key={l.id} label={l} className="h-6 gap-0.5 pr-0.5">
+                <Link href={placeLink({ user, folder: 'label', name: l.name })}>{l.name}</Link>
+                <button type="button" aria-label={`Remove label ${l.name}`} className="grid size-5 place-items-center rounded-full outline-none hover:bg-label/20 focus-visible:ring-2 focus-visible:ring-ring print:hidden" onClick={() => mail.label([thread.id], l.id, false)}><X className="size-3" /></button>
+              </LabelChip>
+            ))}
+            {thread.muted && <span>Muted</span>}
+            {thread.snoozedUntil && <Snooze until={thread.snoozedUntil} />}
+          </div>
+        )}
+        <ol>
+          {messages.map((m, i) => (
+            <Message key={m.id} message={m} folded={messages.length > 3 && i > 0 && i < messages.length - 2} onReply={(...args) => void reply(...args)} />
+          ))}
+        </ol>
+        <div ref={writer}>
+          {writing && !elsewhere ? (
+            <Writer key={writing.id} start={writing} onClose={() => setWriting(null)} />
+          ) : elsewhere ? (
+            <p className="mt-5 text-sm text-muted-foreground">You&apos;re writing your reply in the window below.</p>
+          ) : (
+            <div className="mt-5 flex flex-wrap items-center gap-2 print:hidden">
+              <Button type="button" data-key="r" onClick={() => void reply(last, 'reply')}><CornerUpLeft />Reply</Button>
+              {hasOthers && <Button type="button" variant="outline" data-key="a" onClick={() => void reply(last, 'all')}><ReplyAll />Reply all</Button>}
+              <Button type="button" variant="outline" data-key="f" onClick={() => void reply(messages.at(-1)!, 'forward')}><Forward />Forward</Button>
+              {failed && <FieldError>That didn&apos;t work. Try again.</FieldError>}
+            </div>
+          )}
+        </div>
+      </div>
     </article>
   );
+}
+
+function Snooze({ until }: { until: number }) {
+  const [now] = useState(() => Date.now());
+  return <span suppressHydrationWarning>{until > now ? `Snoozed until ${sayWhen(until)}` : `Back from its snooze since ${sayWhen(until)}`}</span>;
 }

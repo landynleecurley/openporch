@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { Button } from '@/components/ui/button';
 import { splitQuoted } from '@/lib/text';
 import type { AttachmentRow } from '@/lib/types';
 
@@ -20,12 +21,37 @@ function frame(html: string, files: AttachmentRow[], pictures: boolean): string 
   return `<!doctype html><html><head><meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src ${images}; form-action 'none'; base-uri 'none'">
 <meta name="referrer" content="no-referrer">
-<style>html{color-scheme:light}body{margin:0;padding:16px;background:#fff;color:#1d1f1c;font:15px/1.55 system-ui,sans-serif;overflow-wrap:anywhere}img{max-width:100%;height:auto}</style>
+<style>html{color-scheme:light}body{margin:0;padding:16px;background:#fff;color:#1d1f1c;font:15px/1.55 system-ui,sans-serif;overflow-wrap:anywhere}img{max-width:100%;height:auto}[hidden]{display:none!important}</style>
 </head><body>${inline}</body></html>`;
 }
 
-export function MessageBody({ text, html, files }: { text: string; html: string | null; files: AttachmentRow[] }) {
-  const [pictures, setPictures] = useState(false);
+/** Where the email someone answered starts, in the ways mail apps mark it. */
+const QUOTE = '.gmail_quote, .yahoo_quoted, blockquote[type="cite"], #appendonsend, #divRplyFwdMsg, .moz-cite-prefix, .protonmail_quote';
+
+/** The parts of an email that only repeat the one before it. Empty when that's all there is. */
+function repeated(doc: Document): HTMLElement[] {
+  const start = doc.querySelector<HTMLElement>(QUOTE);
+  if (!start || /^\s*-+\s*forwarded message/i.test(start.textContent ?? '')) return [];
+  const before = doc.createRange();
+  before.setStart(doc.body, 0);
+  before.setEndBefore(start);
+  if (!before.toString().trim()) return [];
+  // Outlook only marks the beginning: everything after it is quoted too.
+  const parts = [start];
+  if (start.matches('#appendonsend, #divRplyFwdMsg, .moz-cite-prefix')) {
+    for (let next = start.nextElementSibling; next; next = next.nextElementSibling) parts.push(next as HTMLElement);
+  }
+  return parts;
+}
+
+export function MessageBody({ text, html, files, always = false }: {
+  text: string; html: string | null; files: AttachmentRow[];
+  /** Show pictures without asking. */
+  always?: boolean;
+}) {
+  const [pictures, setPictures] = useState(always);
+  /** Whether the earlier email under this one is folded away. */
+  const [quote, setQuote] = useState<'none' | 'folded' | 'open'>('none');
   const [height, setHeight] = useState(160);
   const ref = useRef<HTMLIFrameElement>(null);
 
@@ -40,6 +66,9 @@ export function MessageBody({ text, html, files }: { text: string; html: string 
         a.target = '_blank';
         a.rel = 'noopener noreferrer';
       }
+      const parts = repeated(doc);
+      for (const p of parts) { p.hidden = true; p.dataset.quoted = ''; }
+      if (parts.length > 0) setQuote('folded');
       const fit = () => setHeight(Math.min(doc.body.scrollHeight + 4, 20_000));
       fit();
       observer?.disconnect();
@@ -58,12 +87,12 @@ export function MessageBody({ text, html, files }: { text: string; html: string 
   if (!html) {
     const { fresh, quoted } = splitQuoted(text);
     return (
-      <div className="text">
-        <p>{fresh || '(empty email)'}</p>
+      <div className="max-w-[68ch] text-[15px]/relaxed wrap-anywhere">
+        <p className="whitespace-pre-wrap">{fresh || '(empty email)'}</p>
         {quoted && (
-          <details>
+          <details className="mt-3 text-sm text-muted-foreground print:hidden">
             <summary>Earlier message</summary>
-            <p>{quoted}</p>
+            <p className="mt-2 whitespace-pre-wrap">{quoted}</p>
           </details>
         )}
       </div>
@@ -74,9 +103,9 @@ export function MessageBody({ text, html, files }: { text: string; html: string 
   return (
     <>
       {remote && !pictures && (
-        <p className="held">
+        <p className="mb-2.5 text-sm text-muted-foreground print:hidden">
           Pictures are hidden so the sender can&apos;t tell you opened this.{' '}
-          <button type="button" className="link" onClick={() => setPictures(true)}>Show pictures</button>
+          <Button type="button" variant="link" className="h-auto p-0 underline" onClick={() => setPictures(true)}>Show pictures</Button>
         </p>
       )}
       <iframe
@@ -86,7 +115,15 @@ export function MessageBody({ text, html, files }: { text: string; html: string 
         sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox"
         srcDoc={frame(html, files, pictures)}
         style={{ height }}
+        className="block w-full rounded-md border bg-white"
       />
+      {quote !== 'none' && (
+        <Button type="button" variant="link" size="sm" className="px-0 text-muted-foreground print:hidden" aria-expanded={quote === 'open'} onClick={() => {
+          const doc = ref.current?.contentDocument;
+          if (doc) for (const p of doc.querySelectorAll<HTMLElement>('[data-quoted]')) p.hidden = quote === 'open';
+          setQuote(quote === 'open' ? 'folded' : 'open');
+        }}>{quote === 'open' ? 'Hide earlier message' : 'Show earlier message'}</Button>
+      )}
     </>
   );
 }

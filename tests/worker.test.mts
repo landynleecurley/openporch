@@ -54,3 +54,15 @@ test('a failed copy does not lose the email', async () => {
   console.error = () => {};
   await worker.email(message(10, async () => { throw new Error('no'); }), env);
 });
+
+test('the timer tells the app what time it is', async () => {
+  const seen: [string, RequestInit][] = [];
+  globalThis.fetch = (async (url: URL, init: RequestInit) => {
+    seen.push([String(url), init]);
+    return new Response(null, { status: seen.length === 1 ? 200 : 500 });
+  }) as unknown as typeof fetch;
+  await worker.scheduled({}, env);
+  assert.equal(seen[0][0], 'https://app.test/api/tick');
+  assert.deepEqual(seen[0][1].headers, { Authorization: 'Bearer s' });
+  await assert.rejects(() => worker.scheduled({}, env));
+});
