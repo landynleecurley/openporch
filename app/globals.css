@@ -89,6 +89,14 @@
   --color-sidebar-ring: var(--sidebar-ring);
 }
 
+/* The landing page's porch light coming on. */
+@keyframes lamp-on {
+  0%, 35% { opacity: 0; }
+  45% { opacity: 0.8; }
+  52% { opacity: 0.2; }
+  70%, 100% { opacity: 1; }
+}
+
 @layer base {
   * { @apply border-border outline-ring/50; }
   body { @apply bg-background text-foreground antialiased; }

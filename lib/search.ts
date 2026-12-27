@@ -1,5 +1,5 @@
 /*
- * Gmail's search language: words, "exact phrases", -not, OR, (groups) and
+ * The search language: words, "exact phrases", -not, OR, (groups) and
  * operators such as from: and has:attachment. Filters are written in it too.
  */
 export type Term =

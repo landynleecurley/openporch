@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { LoginForm } from '@/components/LoginForm';
 import { Logo } from '@/components/Logo';
@@ -15,9 +16,10 @@ export default async function LoginPage() {
   if (DEMO) redirect('/demo');
   // The demo is a copy of its own, so visitors never touch this mailbox.
   const demo = process.env.DEMO_URL;
+  const logo = <Logo own={(await getSettings()).logo} size={38} />;
   return (
     <main className="grid min-h-dvh place-content-center justify-items-center gap-6 bg-sidebar p-4">
-      <Logo own={(await getSettings()).logo} size={38} />
+      {demo ? <Link href="/" className="rounded-md outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">{logo}</Link> : logo}
       <Card className="w-[min(24rem,calc(100vw-2rem))]">
         <CardHeader>
           <CardTitle><h1 className="text-lg">Sign in to your mail</h1></CardTitle>

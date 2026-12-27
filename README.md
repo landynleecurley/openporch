@@ -21,15 +21,15 @@ Open http://localhost:3006. The demo uses made-up mail, needs no sign-in and sen
 
 ## What it does
 
-It works the way Gmail does, down to the keyboard shortcuts (press `?`) and the links.
+A full mail app, with keyboard shortcuts for most of it (press `?`).
 
 - **Reading:** conversations, stars, labels, archive, snooze, mute, spam, trash, a Newsletters tab, and one-click unsubscribe. Pictures from the internet stay hidden until you ask for them.
-- **Finding:** Gmail's search words, such as `from:ann has:attachment before:2026/01/31`, or a form that writes them for you. Filters use the same words to label, archive, star or delete new mail.
+- **Finding:** search words, such as `from:ann has:attachment before:2026/01/31`, or a form that writes them for you. Filters use the same words to label, archive, star or delete new mail.
 - **Writing:** formatting, pictures, attachments, drafts that save themselves, signatures, templates, undo send, scheduled send and vacation replies.
-- **Several addresses:** see them together, or one at a time like Gmail's accounts. `/mail/inbox` is everything, and `/mail/u/0/inbox` is your first address.
+- **Several addresses:** see them together, or one at a time. `/mail/inbox` is everything, and `/mail/u/0/inbox` is your first address.
 - **On any screen:** light and dark, phone to desktop, and it can open email links from other sites.
 
-Not included: anything that belongs to Google (Meet, Chat, Drive, Gemini), spam detection that learns, confidential mode, and working offline.
+Not included: video calls, chat, file storage, AI writing, spam detection that learns, confidential mode, and working offline.
 
 ## How mail moves
 
@@ -61,10 +61,10 @@ Get the new code, run `npm run db:setup` again, then deploy. The setup only adds
 
 ## Offer a demo
 
-Your sign-in page can link to a demo. Run it as a second copy of the app, so visitors never touch your mailbox:
+Your copy can show visitors a landing page and a demo. Without one, its front page goes straight to your mail. Run the demo as a second copy of the app, so visitors never touch your mailbox:
 
 1. Deploy this repo again with `DEMO=1` and an empty Postgres database in `DEMO_DATABASE_URL`. Give it none of your other settings.
-2. In your own copy, set `DEMO_URL` to its address.
+2. In your own copy, set `DEMO_URL` to its address. The front page then shows what OpenPorch is, and links to the demo, as does the sign-in page. Once you're signed in, it still opens your mail.
 
 Every visitor gets a mailbox of their own, which is deleted after a day.
 

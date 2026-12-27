@@ -1,7 +1,7 @@
 import { VIEWS, type View } from './types.ts';
 
 /*
- * Links are built like Gmail's:
+ * How links are built:
  *
  *   /mail/inbox                          every address together
  *   /mail/u/0/inbox                      one address, numbered in the order they have in Settings
@@ -44,7 +44,7 @@ export function fromCode(code: string): string | null {
 }
 
 /**
- * Spaces become "+", like in Gmail. Next.js can't tell "+" from "%2B" in a
+ * Spaces become "+". Next.js can't tell "+" from "%2B" in a
  * path, so a real plus sign is encoded twice.
  */
 const encodeName = (name: string) => encodeURIComponent(name.replace(/[%+]/g, encodeURIComponent).replaceAll(' ', '+')).replaceAll('%2B', '+');

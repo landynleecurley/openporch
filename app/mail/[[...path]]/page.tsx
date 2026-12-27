@@ -52,7 +52,7 @@ async function where({ params }: Props) {
   const { folder, name = '' } = place;
   const label = folder === 'label' ? (await getLabels()).find((l) => l.name.toLowerCase() === name.toLowerCase()) : undefined;
   if (folder === 'label' && !label) return null;
-  // Like in Gmail, a search looks through all mail. `in:spam` and others narrow it.
+  // A search looks through all mail. `in:spam` and others narrow it.
   const view: View | 'label' = folder === 'search' ? 'all' : folder;
   return { place, view, label, search: folder === 'search' ? name.slice(0, 500) : '', title: label?.name ?? (folder === 'search' ? 'Search' : TITLES[view as View]) };
 }

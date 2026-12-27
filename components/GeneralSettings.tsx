@@ -47,7 +47,7 @@ export function GeneralSettings() {
       {choice('List spacing', 'Compact fits more on the screen.', prefs.density, [['comfortable', 'Comfortable'], ['compact', 'Compact']], (v) => void save({ density: v as Prefs['density'] }))}
       {tick('tabs', 'Keep newsletters apart', 'Mail from mailing lists gets its own tab in the inbox.')}
       {tick('pictures', 'Always show pictures', 'Loading a picture tells its sender that you opened the email.')}
-      {tick('shortcuts', 'Keyboard shortcuts', 'The same keys as Gmail. Press ? to see them all.')}
+      {tick('shortcuts', 'Keyboard shortcuts', 'Get through your mail without the mouse. Press ? to see them all.')}
       <Notifications />
       <EmailLinks />
     </FieldGroup></CardContent></Card>

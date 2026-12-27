@@ -5,7 +5,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Kbd } from '@/components/ui/kbd';
 import { useMail } from './Mail';
 
-/** Gmail's own keys. Most press the button marked with the same `data-key`. */
+/** Most keys press the button marked with the same `data-key`. */
 const HELP: [string, [keys: string, what: string][]][] = [
   ['Getting around', [
     ['j / k', 'Next / previous conversation'], ['o or Enter', 'Open it'], ['u', 'Back to the list'], ['/', 'Search'],
@@ -81,7 +81,7 @@ export function Shortcuts() {
       <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-3xl">
         <DialogHeader>
           <DialogTitle>Keyboard shortcuts</DialogTitle>
-          <DialogDescription>The same keys as Gmail.</DialogDescription>
+          <DialogDescription>Get through your mail without the mouse.</DialogDescription>
         </DialogHeader>
         <div className="grid gap-x-10 gap-y-6 md:grid-cols-3">
           {HELP.map(([title, keys]) => (

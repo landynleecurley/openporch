@@ -83,7 +83,7 @@ const SAID: Record<Change, [one: string, many: string]> = {
   unmute: ['No longer muted.', 'no longer muted.'],
   snooze: ['Snoozed', 'snoozed'],
 };
-/** After these you're back at the list, like in Gmail. */
+/** After these you're back at the list. */
 const LEAVES: Change[] = ['unread', 'archive', 'inbox', 'spam', 'trash', 'mute', 'snooze'];
 
 export function MailProvider({ children, ...data }: Data & { children: React.ReactNode }) {

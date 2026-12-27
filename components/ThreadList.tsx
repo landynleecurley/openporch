@@ -139,7 +139,7 @@ function Row({ thread: t, href, open, picked, onPick, addresses, view }: {
   const shift = useRef(false);
   const swipes = view === 'inbox';
 
-  // Swiping sideways archives, like Gmail on a phone. React's own listeners can't stop the page from scrolling along.
+  // Swiping sideways archives. React's own listeners can't stop the page from scrolling along.
   useEffect(() => {
     const el = row.current;
     if (!el || !swipes) return;

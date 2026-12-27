@@ -1,0 +1,24 @@
+import type { Metadata } from 'next';
+import { redirect } from 'next/navigation';
+import { Landing } from '@/components/Landing';
+import { isSignedIn } from '@/lib/auth';
+import { APP_NAME } from '@/lib/brand';
+import { DEMO } from '@/lib/config';
+
+const title = `${APP_NAME}: open source email for your own domain`;
+const description = 'A full mail app for your own domain. Run it on your own accounts, or try the demo without signing up.';
+export const metadata: Metadata = {
+  title: { absolute: title }, description, robots: { index: true },
+  openGraph: { title, description, siteName: APP_NAME, type: 'website', url: '/' },
+  twitter: { card: 'summary_large_image' },
+};
+
+// Who is asking decides, so it can't be settled while building.
+export const dynamic = 'force-dynamic';
+
+/** Visitors get the landing page when there is a demo to send them to. A private copy goes straight to the mail. */
+export default async function Home() {
+  const demo = process.env.DEMO_URL;
+  if (DEMO || !demo || (await isSignedIn())) redirect('/mail');
+  return <Landing demo={demo} />;
+}

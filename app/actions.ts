@@ -30,7 +30,7 @@ export async function signInAction(_: FormState, form: FormData): Promise<FormSt
 
 export async function signOutAction() {
   await signOut();
-  redirect('/login');
+  redirect('/');
 }
 
 export async function saveSettingsAction(form: FormData): Promise<FormState> {
