@@ -1,0 +1,42 @@
+{
+  "name": "openporch",
+  "version": "0.1.0",
+  "description": "Email for your own domain, on your own accounts",
+  "license": "MIT",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "dev": "next dev -p 3006",
+    "demo": "DEMO=1 next dev -p 3006",
+    "build": "next build",
+    "start": "next start",
+    "lint": "eslint --quiet .",
+    "test": "node --test tests/*.test.mts",
+    "db:setup": "node --env-file=.env.local scripts/setup-db.mts",
+    "password": "node scripts/password.mts"
+  },
+  "dependencies": {
+    "@electric-sql/pglite": "^0.6.4",
+    "@neondatabase/serverless": "^1.2.2",
+    "fflate": "^0.8.4",
+    "lucide-react": "^1.96.0",
+    "mammoth": "^1.13.1",
+    "next": "^16.5.3",
+    "postal-mime": "^4.3.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "server-only": "^0.0.1",
+    "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "eslint": "^9.39.5",
+    "eslint-config-next": "^16.5.3",
+    "typescript": "^5.9.3"
+  }
+}

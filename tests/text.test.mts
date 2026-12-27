@@ -1,0 +1,65 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { checkPassword, checkTotp, hashPassword, newTotpSecret, totp } from '../lib/credentials.ts';
+import { failedChecks, htmlToText, logoType, messageIds, parseRecipients, replySubject, shortAddress, splitQuoted } from '../lib/text.ts';
+
+test('addresses are shortened unless two domains share the name', () => {
+  const all = ['hello@one.com', 'hello@two.com', 'sales@one.com'];
+  assert.equal(shortAddress('sales@one.com', all), 'sales');
+  assert.equal(shortAddress('hello@one.com', all), 'hello@one.com');
+  assert.equal(shortAddress('old@one.com', all), 'old');
+});
+
+test('logos are recognized by their contents', () => {
+  const text = (s: string) => new TextEncoder().encode(s);
+  assert.equal(logoType(Uint8Array.of(0x89, 0x50, 0x4e, 0x47, 13, 10, 26, 10, 0)), 'image/png');
+  assert.equal(logoType(Uint8Array.of(0xff, 0xd8, 0xff, 0xe0)), 'image/jpeg');
+  assert.equal(logoType(text('RIFF\u0001\u0002\u0003\u0004WEBPVP8 ')), 'image/webp');
+  assert.equal(logoType(text('<svg xmlns="http://www.w3.org/2000/svg"/>')), 'image/svg+xml');
+  assert.equal(logoType(text('\ufeff<?xml version="1.0"?>\n<!-- made by hand -->\n<svg viewBox="0 0 1 1"/>')), 'image/svg+xml');
+  assert.equal(logoType(text('<html><svg></svg></html>')), null);
+  assert.equal(logoType(text('GIF89a')), null);
+  assert.equal(logoType(new Uint8Array()), null);
+});
+
+test('password hashes match only their password', () => {
+  const hash = hashPassword('a long test password');
+  assert.ok(checkPassword('a long test password', hash));
+  assert.ok(!checkPassword('another password', hash));
+  assert.ok(!checkPassword('x', 'nonsense'));
+});
+
+test('codes follow RFC 6238', () => {
+  // The RFC's own secret and answers, cut to six digits.
+  const secret = 'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ';
+  assert.equal(totp(secret, Math.floor(59 / 30)), '287082');
+  assert.equal(totp(secret, Math.floor(1111111109 / 30)), '081804');
+  assert.equal(totp(secret, Math.floor(20000000000 / 30)), '353130');
+  assert.ok(checkTotp('287 082', secret, 59_000));
+  assert.ok(!checkTotp('287082', secret, 59_000 + 90_000));
+  assert.ok(!checkTotp('', secret));
+  assert.match(newTotpSecret(), /^[A-Z2-7]{32}$/);
+});
+
+test('recipients', () => {
+  assert.deepEqual(parseRecipients('a@b.co, c@d.co;a@b.co'), { ok: ['a@b.co', 'c@d.co'], bad: [] });
+  assert.deepEqual(parseRecipients('nope a@b.co').bad, ['nope']);
+});
+
+test('quoted text is separated', () => {
+  assert.deepEqual(splitQuoted('Yes\n\nOn Monday, Sam wrote:\n> Hi'), { fresh: 'Yes', quoted: 'On Monday, Sam wrote:\n> Hi' });
+  assert.equal(splitQuoted('On time and on budget').quoted, '');
+  assert.equal(splitQuoted('> only a quote').fresh, '> only a quote');
+});
+
+test('html becomes readable text', () => {
+  assert.equal(htmlToText('<style>x{}</style><p>Hi&nbsp;Sam</p><p>A &amp; B</p>'), 'Hi Sam\nA & B');
+});
+
+test('headers', () => {
+  assert.deepEqual(messageIds('<a@x> <b@y>'), ['<a@x>', '<b@y>']);
+  assert.equal(replySubject('RE: Hi'), 'RE: Hi');
+  assert.ok(failedChecks('mx.cloudflare.net; dkim=none; dmarc=fail header.from=x.co'));
+  assert.ok(!failedChecks('mx.cloudflare.net; dmarc=pass'));
+  assert.ok(!failedChecks('evil.example; dmarc=fail'));
+});

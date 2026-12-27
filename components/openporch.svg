@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 460 80" width="460" height="80">
+  <title>OpenPorch</title>
+  <style>g { color: #1d1f1c } @media (prefers-color-scheme: dark) { g { color: #eceae1 } }</style>
+  <svg width="80" height="80" viewBox="0 0 64 64">
+  <rect width="64" height="64" rx="15" fill="#17543f"/>
+  <path d="M17 27H47V46H17Z" fill="#f5b93f"/>
+  <path d="M32 8.5 56 26.5H8Z" fill="#fffefb" stroke="#fffefb" stroke-width="3" stroke-linejoin="round"/>
+  <path d="M12.5 25H18.5V34.5L32 45 45.5 34.5V25H51.5V52.5A3 3 0 0 1 48.5 55.5H15.5A3 3 0 0 1 12.5 52.5Z" fill="#fffefb"/>
+  </svg>
+  <g transform="translate(97 10.1) scale(.88)">
+  <path d="M28.5 9.5a23 24.5 0 1 1 -.01 0ZM68.5 22V79M84 27.5a15.5 15.5 0 1 1 -.01 0ZM114.5 43H145.5A15.5 15.5 0 1 0 141.65 53.22M163.5 64V22M163.5 41L177.5 27L191.5 41V64M212.5 64V9.5H231a16 16 0 0 1 0 32H212.5M275 27.5a15.5 15.5 0 1 1 -.01 0ZM308.5 64V22M308.5 41M362.3 31.88A15.5 15.5 0 1 0 362.3 54.12M378.3 64V4M378.3 41L392.3 27L406.3 41V64" fill="none" stroke="currentColor" stroke-width="11" stroke-linejoin="round"/>
+  <path d="M308.5 33.22L326 18.72V34.28L308.5 48.78Z" fill="currentColor"/>
+  <circle cx="275" cy="43" r="6.2" fill="#f5b93f"/>
+  </g>
+</svg>

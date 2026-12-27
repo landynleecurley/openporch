@@ -1,0 +1,95 @@
+/** Pure text helpers, shared by the server and the browser. */
+
+export const EMAIL_RE = /^[^\s@<>,;"]+@[^\s@<>,;"]+\.[^\s@<>,;"]+$/;
+
+/** "sales" for sales@you.com, or the whole address when two domains share that name. */
+export function shortAddress(address: string, all: string[]): string {
+  const name = address.split('@')[0];
+  return all.some((a) => a !== address && a.split('@')[0] === name) ? address : name;
+}
+
+/** Postgres text can't hold NUL. */
+export const clean = (s: string | null | undefined) => (s ?? '').replace(/\0/g, '').trim();
+
+export const oneLine = (s: string) => s.replace(/\s+/g, ' ').trim();
+
+/** Splits what someone typed in a To box. */
+export function parseRecipients(input: string): { ok: string[]; bad: string[] } {
+  const all = input.split(/[,;\s]+/).filter(Boolean);
+  return {
+    ok: [...new Set(all.filter((a) => EMAIL_RE.test(a)))],
+    bad: all.filter((a) => !EMAIL_RE.test(a)),
+  };
+}
+
+const ENTITIES: Record<string, string> = {
+  nbsp: ' ', amp: '&', lt: '<', gt: '>', quot: '"', '#39': "'", zwnj: '', '#847': '',
+};
+
+/** Readable text from an HTML email, for previews and search. Never shown as HTML. */
+export function htmlToText(html: string): string {
+  return html
+    .replace(/<(style|script|head|title)\b[\s\S]*?<\/\1>/gi, '')
+    .replace(/<br\s*\/?>|<\/(p|div|tr|li|h[1-6])>/gi, '\n')
+    .replace(/<[^>]*>/g, '')
+    .replace(/&(nbsp|amp|lt|gt|quot|zwnj|#39|#847);/g, (_, name: string) => ENTITIES[name])
+    .replace(/[ \t]+/g, ' ')
+    .replace(/ ?\n ?/g, '\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+}
+
+/** Separates a reply from the older email quoted under it. */
+export function splitQuoted(text: string): { fresh: string; quoted: string } {
+  const lines = text.replace(/\r\n/g, '\n').split('\n');
+  const at = lines.findIndex(
+    (line, i) =>
+      /^On .{5,200} wrote:$/.test(line.trim()) ||
+      // Long addresses push "wrote:" onto the next line.
+      (/^On .{5,200}$/.test(line.trim()) && /wrote:$/.test(lines[i + 1]?.trim() ?? '')) ||
+      /^-{2,}\s*Original Message\s*-{2,}$/i.test(line.trim()) ||
+      (line.startsWith('>') && lines.slice(i).every((l) => l.startsWith('>') || !l.trim())),
+  );
+  if (at < 1) return { fresh: text.trim(), quoted: '' };
+  const fresh = lines.slice(0, at).join('\n').trim();
+  // Someone who only forwards has nothing above the quote: show everything.
+  return fresh ? { fresh, quoted: lines.slice(at).join('\n').trim() } : { fresh: text.trim(), quoted: '' };
+}
+
+export const replySubject = (subject: string) => (/^re:/i.test(subject) ? subject : `Re: ${subject}`);
+
+/** Message IDs in a References or In-Reply-To header, newest last. */
+export const messageIds = (header: string | undefined): string[] =>
+  (header ?? '').match(/<[^<>\s]+>/g) ?? [];
+
+/**
+ * Whether the receiving server found the sender's identity failed its own
+ * domain's rules. Only the first header counts: Cloudflare adds that one, and
+ * anything below it could have been written by the sender.
+ */
+export function failedChecks(firstAuthResults: string | undefined): boolean {
+  if (!firstAuthResults || !/^\s*mx\.cloudflare\.net\s*;/i.test(firstAuthResults)) return false;
+  return /\bdmarc=fail\b/i.test(firstAuthResults);
+}
+
+/** All attachments on one email. Next to Vercel's 4.5 MB cap on a request. */
+export const MAX_FILES_BYTES = 3_000_000;
+
+export const LOGO_TYPES = ['image/png', 'image/jpeg', 'image/webp', 'image/svg+xml'];
+export const MAX_LOGO_BYTES = 500_000;
+
+/** What a picture really is, going by its contents rather than its name. */
+export function logoType(bytes: Uint8Array): string | null {
+  const start = new TextDecoder('latin1').decode(bytes.subarray(0, 1024));
+  if (start.startsWith('\x89PNG\r\n\x1a\n')) return 'image/png';
+  if (start.startsWith('\xff\xd8\xff')) return 'image/jpeg';
+  if (start.startsWith('RIFF') && start.slice(8, 12) === 'WEBP') return 'image/webp';
+  if (/^(?:\xef\xbb\xbf)?\s*(?:<\?xml[^>]*>\s*)?(?:<!--[\s\S]*?-->\s*)*(?:<!DOCTYPE svg[^>]*>\s*)?<svg[\s>]/i.test(start)) return 'image/svg+xml';
+  return null;
+}
+
+export function fileSize(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
+  return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
+}
