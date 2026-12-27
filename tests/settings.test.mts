@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { seal, unseal } from '../lib/credentials.ts';
-import { readMx } from '../lib/domain.ts';
+import { MIN_KEY, checkTotp, newSettingsKey, newTotpSecret, seal, totp, totpLink, unseal } from '../lib/credentials.ts';
+import { addToSpf, readMx } from '../lib/domain.ts';
 
 test('a saved token can be read back only with the same key', () => {
   const sealed = seal('made-up-token', 'key one');
@@ -30,4 +30,23 @@ test('says where a domain sends its mail', () => {
   assert.deepEqual(readMx([{ exchange: '', priority: 0 }]), { to: 'nobody' });
   assert.deepEqual(readMx([]), { to: 'nobody' });
   assert.deepEqual(readMx(mx('evilmx.cloudflare.net')), { to: 'elsewhere', host: 'evilmx.cloudflare.net' });
+});
+
+test('Cloudflare is added to an SPF record without losing who was in it', () => {
+  assert.deepEqual(addToSpf([['some-other=text'], ['v=spf1 include:zoho.com ~all']]), {
+    now: 'v=spf1 include:zoho.com ~all', next: 'v=spf1 include:_spf.mx.cloudflare.net include:zoho.com ~all',
+  });
+  // Long records arrive in pieces.
+  assert.equal(addToSpf([['v=spf1 include:a.exam', 'ple.com -all']])?.next, 'v=spf1 include:_spf.mx.cloudflare.net include:a.example.com -all');
+  assert.equal(addToSpf([['v=spf1 include:_spf.mx.cloudflare.net ~all']]), null);
+  assert.equal(addToSpf([['v=spf10 nonsense']]), null);
+  assert.equal(addToSpf([]), null);
+});
+
+test('a scanned code signs you in', () => {
+  const secret = newTotpSecret();
+  assert.match(secret, /^[A-Z2-7]{32}$/);
+  assert.equal(new URL(totpLink(secret, 'OpenPorch')).searchParams.get('secret'), secret);
+  assert.ok(checkTotp(totp(secret, Math.floor(Date.now() / 30_000)), secret));
+  assert.ok(newSettingsKey().length >= MIN_KEY);
 });

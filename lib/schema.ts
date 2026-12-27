@@ -59,6 +59,12 @@ export const SCHEMA = [
     token_hash  text PRIMARY KEY,
     expires_at  timestamptz NOT NULL
   )`,
+  // The password chosen during setup. Not used when APP_PASSWORD_HASH is set.
+  `CREATE TABLE IF NOT EXISTS owner (
+    id             integer PRIMARY KEY CHECK (id = 1),
+    password_hash  text NOT NULL,
+    totp_secret    text NOT NULL
+  )`,
   `CREATE TABLE IF NOT EXISTS login_failures (
     ip          text NOT NULL,
     created_at  timestamptz NOT NULL DEFAULT now()

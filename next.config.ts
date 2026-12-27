@@ -4,8 +4,8 @@ const nextConfig: NextConfig = {
   serverExternalPackages: ['@electric-sql/pglite'],
   // Vercel refuses request bodies over 4.5 MB.
   experimental: { serverActions: { bodySizeLimit: '4mb' }, agentUpgrade: false },
-  // The Settings page offers the Worker's code to copy.
-  outputFileTracingIncludes: { '/mail/settings': ['./workers/inbound.js'] },
+  // The setup guide offers the Worker's code to copy.
+  outputFileTracingIncludes: { '/setup/[[...step]]': ['./workers/inbound.js'] },
   poweredByHeader: false,
   // Its badge covers the bottom of the sidebar.
   devIndicators: false,

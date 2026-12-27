@@ -3,9 +3,9 @@
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { requireUser, signIn, signOut } from '@/lib/auth';
-import { DEMO } from '@/lib/config';
 import { clickUnsubscribe } from '@/lib/automatic';
 import { query } from '@/lib/db';
+import { readCloudflare, readYou } from '@/lib/forms';
 import { cleanHtml, textToHtml, writtenText } from '@/lib/html';
 import {
   type Change, type ListQuery, changeThreads, deleteThreads, getMessage, isChange, isId, listIds, restoreThreads, runFilterOnAll,
@@ -35,17 +35,10 @@ export async function signOutAction() {
 
 export async function saveSettingsAction(form: FormData): Promise<FormState> {
   await requireUser();
-  const { ok, bad } = parseRecipients(String(form.get('addresses') ?? '').toLowerCase());
-  if (bad.length > 0) return { error: `"${bad[0]}" isn't an email address.` };
-  if (ok.length === 0) return { error: 'Add at least one address.' };
-  if (ok.length > 50) return { error: 'That is more than 50 addresses.' };
-  const accountId = String(form.get('accountId') ?? '').trim().toLowerCase();
-  if (accountId && !/^[0-9a-f]{32}$/.test(accountId)) {
-    return { error: 'A Cloudflare account ID is 32 letters and numbers. Copy it from your Cloudflare dashboard.' };
-  }
-  const token = DEMO ? '' : String(form.get('token') ?? '').trim();
-  if (token && !process.env.SETTINGS_KEY) return { error: 'Set SETTINGS_KEY before saving a token here.' };
-  if (/[^\x21-\x7e]/.test(token) || token.length > 400) return { error: "That doesn't look like a Cloudflare token." };
+  const you = readYou(form);
+  if ('error' in you) return you;
+  const cloudflare = readCloudflare(form);
+  if ('error' in cloudflare) return cloudflare;
   // A picture replaces the logo, "remove" clears it, and nothing leaves it alone.
   const logo = form.get('logo');
   let picture: { data: Uint8Array; type: string } | null = null;
@@ -56,9 +49,7 @@ export async function saveSettingsAction(form: FormData): Promise<FormState> {
     if (!type) return { error: 'The logo has to be a PNG, JPG, WebP or SVG picture.' };
     picture = { data, type };
   }
-  await saveSettings({
-    name: oneLine(clean(String(form.get('name') ?? ''))).slice(0, 100), addresses: ok, accountId, token,
-  });
+  await saveSettings({ ...you, ...cloudflare });
   if (picture || logo === 'remove') await saveLogo(picture);
   revalidatePath('/', 'layout');
   return null;

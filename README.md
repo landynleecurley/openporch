@@ -23,7 +23,7 @@ Open http://localhost:3006. The demo uses made-up mail, needs no sign-in and sen
 
 A full mail app, with keyboard shortcuts for most of it (press `?`).
 
-- **Reading:** conversations, stars, labels, archive, snooze, mute, spam, trash, a Newsletters tab, and one-click unsubscribe. Pictures from the internet stay hidden until you ask for them.
+- **Reading:** conversations, stars, labels, archive, snooze, mute, spam, trash, a Newsletters tab, and one-click unsubscribe. Pictures show by themselves, except in spam and suspicious emails, and ones too small to see, which only track you, are left out.
 - **Finding:** search words, such as `from:ann has:attachment before:2026/01/31`, or a form that writes them for you. Filters use the same words to label, archive, star or delete new mail.
 - **Writing:** formatting, pictures, attachments, drafts that save themselves, signatures, templates, undo send, scheduled send and vacation replies.
 - **Several addresses:** see them together, or one at a time. `/mail/inbox` is everything, and `/mail/u/0/inbox` is your first address.
@@ -45,25 +45,50 @@ Pictures, PDFs, video, audio, spreadsheets, text and office files show a preview
 
 ## Set it up
 
-You need a domain on Cloudflare, with Email Sending available on your plan, and somewhere to run a Next.js app, such as Vercel.
+[![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Flandynleecurley%2Fopenporch&project-name=openporch&repository-name=openporch&env=SETTINGS_KEY&envDescription=Make%20up%20a%20long%20random%20value%2C%20at%20least%2020%20characters.%20Keep%20it%3A%20the%20setup%20asks%20for%20it%20next.&envLink=https%3A%2F%2Fgithub.com%2Flandynleecurley%2Fopenporch%23set-it-up&stores=%5B%7B%22type%22%3A%22integration%22%2C%22integrationSlug%22%3A%22neon%22%2C%22productSlug%22%3A%22neon%22%2C%22protocol%22%3A%22storage%22%7D%5D)
 
-1. Run `npm run password`. It prints a password hash, an authenticator key and a settings key, and draws a QR code to scan with your authenticator app. On Vercel, the first two are required to sign in. If the folder is linked to a Vercel project, `npm run password -- --vercel` saves all three there for you.
-2. Create a Postgres database (Neon works), set `DATABASE_URL`, and run `npm run db:setup`. On your own machine you can leave it empty to use a local file.
-3. Put those values in `.env.local`, or add the same names in Vercel. `.env.example` lists them all.
-4. Sign in and open Settings. Add your addresses and your Cloudflare account ID and email token. You can add your own logo there too.
-5. Still in Settings, follow "Connect your domain". It has the Worker code and the values to paste into Cloudflare. The last step moves all of the domain's incoming mail, so do it once sending works.
+You need a domain, a Cloudflare account and a Vercel account. Emailing anyone needs Cloudflare's paid Workers plan. Receiving is free.
 
-The email token is encrypted with `SETTINGS_KEY` before it is saved. The receiving key is shown once and only its hash is kept. Anyone who has that key can add mail to your inbox, so use a different one for each copy.
+1. **Deploy your copy** with the button above. It makes a copy of this repo, adds a Neon database and asks for one value, `SETTINGS_KEY`. Make up a long random one, for example with `openssl rand -base64 32`, and keep it.
+2. **Open your copy.** It asks for that value, to see that it's yours. Then you choose a password and scan a code with an authenticator app.
+3. **Follow the guide.** It has every button to press and value to paste, checks each step by itself, and waits for you if you close it:
+   - your addresses, and whether the domain is on Cloudflare
+   - sending, with a real test email
+   - the Worker that hands mail to the app, and its timer
+   - the backup mailbox and the rule that delivers your mail
+   - moving the domain's mail, with a copy of the old records in case you want to go back
+   - a first email, to see that it all works
+
+Your mail stays where it is until the step that moves it. The guide is always at `/setup`, also for adding another domain.
+
+### Without the button
+
+Any host that runs Next.js works, with a [Neon](https://neon.com) database. Set `DATABASE_URL` and `SETTINGS_KEY`, deploy, and open the app. It makes its own tables the first time. `.env.example` lists every value you can set.
+
+On your own computer you only need `SETTINGS_KEY` in `.env.local`. The mail is then kept in the `.data` folder. Cloudflare can't deliver to a copy that only runs there, so do the receiving steps on the one that's online.
+
+You can also choose the password in a terminal. `npm run password` prints a password hash, an authenticator key and a settings key to add to your host. If the folder is linked to a Vercel project, `npm run password -- --vercel` saves them there for you. **This is also the way back in if you forget your password**, because these values win over what the guide saved.
+
+### What's kept secret
+
+The email token and the authenticator key are encrypted with `SETTINGS_KEY` before they're saved, and the password is hashed. If `SETTINGS_KEY` changes, neither can be read again. The receiving key is shown once and only its hash is kept. Anyone who has that key can add mail to your inbox, so use a different one for each copy.
 
 ## Updating
 
-Get the new code, run `npm run db:setup` again, then deploy. The setup only adds what's missing, so your mail stays. If `workers/inbound.js` changed, paste it into your Worker again and check that it still has its Cron Trigger.
+Get the new code and add anything new to the database, then deploy:
+
+```bash
+npx vercel env pull .env.local
+npm run db:setup
+```
+
+The second command only adds what's missing, so your mail stays. If `workers/inbound.js` changed, paste it into your Worker again and check that it still has its Cron Trigger.
 
 ## Offer a demo
 
 Your copy can show visitors a landing page and a demo. Without one, its front page goes straight to your mail. Run the demo as a second copy of the app, so visitors never touch your mailbox:
 
-1. Deploy this repo again with `DEMO=1` and an empty Postgres database in `DEMO_DATABASE_URL`. Give it none of your other settings.
+1. Deploy this repo again with `DEMO=1` and an empty Neon database in `DEMO_DATABASE_URL`. Give it none of your other settings.
 2. In your own copy, set `DEMO_URL` to its address. The front page then shows what OpenPorch is, and links to the demo, as does the sign-in page. Once you're signed in, it still opens your mail.
 
 Every visitor gets a mailbox of their own, which is deleted after a day.

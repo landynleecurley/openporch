@@ -5,7 +5,7 @@ import icon from '@/app/icon.svg';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { SOURCE_URL } from '@/lib/brand';
+import { DEPLOY_URL, SOURCE_URL } from '@/lib/brand';
 import { cn } from '@/lib/utils';
 import { CopyButton } from './CopyButton';
 import { type Feature, Features } from './Features';
@@ -25,7 +25,7 @@ const EVERY_DAY: Feature[] = [
 ];
 const PRIVATE: Feature[] = [
   { title: 'Your mail sits in your own database', text: 'Cloudflare hands each email to your copy of the app, and the app saves it in your database. There is no OpenPorch company in between.', art: <DatabaseScene /> },
-  { title: "Senders can't tell when you open it", text: 'Pictures from the internet stay hidden until you ask for them, so tracking pixels have nothing to report.', art: <PicturesScene /> },
+  { title: "Spam can't tell when you open it", text: 'Pictures show by themselves in the mail you want. In spam and suspicious emails they stay hidden, and one switch hides them everywhere.', art: <PicturesScene /> },
   { title: 'A password and a code to get in', text: 'On the internet, signing in always takes both. After eight wrong tries, the door stays shut for 15 minutes.', art: <DoorScene /> },
   { title: 'A second copy somewhere else', text: 'Every email that arrives also goes to a backup mailbox you choose. If the app is ever down, you still have it.', art: <BackupScene /> },
 ];
@@ -37,11 +37,12 @@ const ADDRESSES: Feature[] = [
 
 const NEEDS = [
   { icon: Globe, title: 'A domain on Cloudflare', text: 'Cloudflare carries your mail in and out. Sending to anyone needs its paid Workers plan.' },
-  { icon: Database, title: 'A Postgres database', text: "This is where your mail is kept. Neon's free plan is enough to start." },
+  { icon: Database, title: 'A Neon database', text: 'This is where your mail is kept. Its free plan is enough to start.' },
   { icon: Server, title: 'Somewhere to run it', text: 'A host for Next.js apps, such as Vercel, which also has a free plan.' },
 ];
 
 const QUESTIONS = [
+  ['Is it hard to set up?', 'You need accounts at Vercel and Cloudflare, and a domain. A button puts your copy online. Then a guide in the app goes through the rest with you, checks each step, and moves your mail last, once everything is ready for it.'],
   ['What does it cost?', "OpenPorch is free. You only pay the services it runs on. Sending to anyone needs Cloudflare's paid Workers plan. Neon and Vercel have free plans, and you pay them only if you outgrow those."],
   ['Can I keep the address I have now?', "Yes, if it's on a domain you own and that domain is on Cloudflare. An address on a mail provider's own domain can't move here."],
   ['What happens to my old mail?', 'It stays with your old provider. OpenPorch starts with the first email that arrives after you switch.'],
@@ -70,7 +71,8 @@ function Section({ title, text, items, flip }: { title: string; text?: string; i
 export function Landing({ demo }: { demo: string }) {
   const tryIt = (className?: string) => <Button asChild className={cn('rounded-full', className)}><a href={demo}>Try the demo</a></Button>;
   return (
-    <div className="min-h-dvh overflow-x-clip">
+    // Always light, also on devices set to dark.
+    <div data-theme="light" className="min-h-dvh overflow-x-clip">
       <header className="sticky top-0 z-20 border-b bg-background/95 backdrop-blur-sm">
         <div className="flex h-16 items-center gap-1.5 px-4 sm:gap-2 sm:px-6">
           <Link href="/" className="mr-auto shrink-0 rounded-md outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"><Logo own={null} size={26} /></Link>
@@ -111,6 +113,10 @@ export function Landing({ demo }: { demo: string }) {
                 </div>
               ))}
             </div>
+            <div className="mt-12 text-center">
+              <Button asChild className="h-12 rounded-full px-7 text-base"><a href={DEPLOY_URL} {...out}>Deploy your own copy</a></Button>
+              <p className="mt-4 text-sm text-muted-foreground">It opens Vercel. A guide in the app then helps you connect your domain.</p>
+            </div>
           </div>
         </section>
 
@@ -139,7 +145,7 @@ export function Landing({ demo }: { demo: string }) {
               <Card className="shadow-none">
                 <CardHeader>
                   <CardTitle><h3 className="text-xl">Need a hand?</h3></CardTitle>
-                  <CardDescription className="text-base/relaxed">The setup guide goes through every step. If something breaks or you miss a feature, say so on GitHub.</CardDescription>
+                  <CardDescription className="text-base/relaxed">The app walks you through setting it up. If something breaks or you miss a feature, say so on GitHub.</CardDescription>
                 </CardHeader>
                 <CardContent className="grid justify-items-start gap-2">
                   <Button asChild variant="link" className="h-auto p-0 text-base"><a href={GUIDE} {...out}>Open the setup guide</a></Button>

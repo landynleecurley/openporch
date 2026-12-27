@@ -1,4 +1,4 @@
-import type { Metadata } from 'next';
+import type { Metadata, Viewport } from 'next';
 import { redirect } from 'next/navigation';
 import { Landing } from '@/components/Landing';
 import { isSignedIn } from '@/lib/auth';
@@ -12,6 +12,9 @@ export const metadata: Metadata = {
   openGraph: { title, description, siteName: APP_NAME, type: 'website' },
   twitter: { card: 'summary_large_image' },
 };
+
+// The page is always light, so the browser's bar is too.
+export const viewport: Viewport = { themeColor: '#f1f0ea' };
 
 // Who is asking decides, so it can't be settled while building.
 export const dynamic = 'force-dynamic';

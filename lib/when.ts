@@ -29,6 +29,20 @@ export function schedulePresets(now: Date): Preset[] {
 export const sayWhen = (at: number) =>
   new Date(at).toLocaleString('en-US', { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
 
+const relative = new Intl.RelativeTimeFormat('en-US', { numeric: 'auto' });
+
+/** "5 minutes ago", "yesterday". Nothing once the date says more. */
+export function ago(at: number, now: number): string {
+  const [day, today] = [at, now].map((t) => new Date(t).setHours(0, 0, 0, 0));
+  // Days are counted as dates. Some have 23 or 25 hours.
+  const days = Math.round((today - day) / 86_400_000);
+  if (days > 13 || at > now + 60_000) return '';
+  if (days > 0) return relative.format(-days, 'day');
+  const minutes = Math.floor((now - at) / 60_000);
+  if (minutes < 1) return 'just now';
+  return minutes < 60 ? relative.format(-minutes, 'minute') : relative.format(-Math.floor(minutes / 60), 'hour');
+}
+
 /** For a date and time box, which wants local time without a zone. */
 export function toBox(at: number): string {
   const d = new Date(at);

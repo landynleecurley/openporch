@@ -5,15 +5,19 @@ import { LoginForm } from '@/components/LoginForm';
 import { Logo } from '@/components/Logo';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
-import { isSignedIn } from '@/lib/auth';
+import { getOwner, isSignedIn } from '@/lib/auth';
 import { DEMO, installable } from '@/lib/config';
+import { hasDatabase } from '@/lib/db';
 import { getSettings } from '@/lib/settings';
 
 export const metadata: Metadata = { title: 'Sign in', ...installable };
 
 export default async function LoginPage() {
+  if (!hasDatabase()) redirect('/setup');
   if (await isSignedIn()) redirect('/mail');
   if (DEMO) redirect('/demo');
+  const owner = await getOwner();
+  if (!owner) redirect('/setup');
   // The demo is a copy of its own, so visitors never touch this mailbox.
   const demo = process.env.DEMO_URL;
   const logo = <Logo own={(await getSettings()).logo} size={38} />;
@@ -25,7 +29,7 @@ export default async function LoginPage() {
           <CardTitle><h1 className="text-lg">Sign in to your mail</h1></CardTitle>
           {demo && <CardDescription>This mailbox is private. You can look around a demo instead.</CardDescription>}
         </CardHeader>
-        <CardContent><LoginForm askCode={!!process.env.TOTP_SECRET || !!process.env.VERCEL} /></CardContent>
+        <CardContent><LoginForm askCode={!!owner.secret || owner.made === 'setup' || !!process.env.VERCEL} /></CardContent>
         {demo && (
           <CardFooter className="border-t"><Button asChild variant="outline" className="w-full"><a href={demo}>Try the demo</a></Button></CardFooter>
         )}

@@ -14,6 +14,10 @@ export function checkPassword(password: string, stored: string): boolean {
   return timingSafeEqual(scryptSync(password, Buffer.from(salt, 'hex'), 32), Buffer.from(hash, 'hex'));
 }
 
+/** Long enough that nobody guesses it, since it also proves who may set this copy up. */
+export const MIN_KEY = 20;
+export const newSettingsKey = () => randomBytes(32).toString('base64url');
+
 const aesKey = (key: string) => createHash('sha256').update(key).digest();
 
 /** Encrypts a secret for the database, so a copy of the database alone doesn't reveal it. */
@@ -60,6 +64,9 @@ export function totp(secret: string, step: number): string {
   const at = mac[19] & 15;
   return String((mac.readUInt32BE(at) & 0x7fffffff) % 1_000_000).padStart(6, '0');
 }
+
+/** What a QR code tells an authenticator app. */
+export const totpLink = (secret: string, name: string) => `otpauth://totp/${name}?secret=${secret}&issuer=${name}`;
 
 /** Allows one step either way, for clocks that are slightly off. */
 export function checkTotp(code: string, secret: string, now = Date.now()): boolean {

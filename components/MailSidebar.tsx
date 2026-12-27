@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
-import { Archive, AtSign, CalendarClock, Clock, FileText, Inbox, Layers, Mails, OctagonAlert, PenLine, Send, Settings, Star, Tag, Trash2 } from 'lucide-react';
+import { Archive, AtSign, CalendarClock, Clock, FileText, Inbox, Layers, ListChecks, Mails, OctagonAlert, PenLine, Send, Settings, Star, Tag, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
   Sidebar, SidebarContent, SidebarFooter, SidebarGroup, SidebarGroupContent, SidebarGroupLabel, SidebarHeader, SidebarMenu, SidebarMenuBadge,
@@ -29,8 +29,15 @@ const VIEWS: [View, string, typeof Inbox, drop?: Change][] = [
   ['trash', 'Trash', Trash2, 'trash'],
 ];
 
-/** `children` goes at the very bottom. */
-export function MailSidebar({ addresses, counts, logo, children }: { addresses: string[]; counts: Count[]; logo: string | null; children: React.ReactNode }) {
+type Props = {
+  addresses: string[]; counts: Count[]; logo: string | null;
+  /** No email has ever arrived, so the setup guide still has something to do. */
+  unfinished: boolean;
+  /** Goes at the very bottom. */
+  children: React.ReactNode;
+};
+
+export function MailSidebar({ addresses, counts, logo, unfinished, children }: Props) {
   const mail = useMail();
   const { setOpenMobile } = useSidebar();
   const { folder, name: label, user } = useWhere();
@@ -133,6 +140,13 @@ export function MailSidebar({ addresses, counts, logo, children }: { addresses: 
       </SidebarContent>
       <SidebarFooter className="border-t max-lg:pb-[max(0.5rem,var(--bar))]">
         <SidebarMenu>
+          {unfinished && (
+            <SidebarMenuItem>
+              <SidebarMenuButton asChild tooltip="Finish setting up" className="font-medium text-sidebar-primary max-lg:h-10">
+                <Link href="/setup" prefetch={false}><ListChecks /><span>Finish setting up</span></Link>
+              </SidebarMenuButton>
+            </SidebarMenuItem>
+          )}
           <SidebarMenuItem>
             <SidebarMenuButton asChild isActive={folder === 'settings'} tooltip="Settings" className="max-lg:h-10">
               <Link href="/mail/settings" prefetch={false} aria-current={folder === 'settings' ? 'page' : undefined} onClick={() => setOpenMobile(false)}><Settings /><span>Settings</span></Link>

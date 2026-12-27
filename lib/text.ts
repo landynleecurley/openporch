@@ -2,10 +2,19 @@
 
 export const EMAIL_RE = /^[^\s@<>,;"]+@[^\s@<>,;"]+\.[^\s@<>,;"]+$/;
 
+export const domainOf = (address: string) => address.slice(address.lastIndexOf('@') + 1);
+
 /** "sales" for sales@you.com, or the whole address when two domains share that name. */
 export function shortAddress(address: string, all: string[]): string {
   const name = address.split('@')[0];
   return all.some((a) => a !== address && a.split('@')[0] === name) ? address : name;
+}
+
+/** One or two letters for the picture next to a name. */
+export function initials(name: string, address: string): string {
+  const words = name.split(/[\s@._-]+/).map((w) => /[\p{L}\p{N}]/u.exec(w)?.[0]).filter((c) => c !== undefined);
+  const letters = words.length > 1 ? [words[0], words.at(-1)] : [words[0] ?? address[0] ?? '?'];
+  return letters.join('').toUpperCase();
 }
 
 /** Postgres text can't hold NUL. */
@@ -54,6 +63,29 @@ export function splitQuoted(text: string): { fresh: string; quoted: string } {
   const fresh = lines.slice(0, at).join('\n').trim();
   // Someone who only forwards has nothing above the quote: show everything.
   return fresh ? { fresh, quoted: lines.slice(at).join('\n').trim() } : { fresh: text.trim(), quoted: '' };
+}
+
+const LINK = /\bhttps?:\/\/[^\s<>"]{1,2000}|\bwww\.[^\s<>"]{3,2000}|[\w.+-]{1,64}@[\w-]{1,63}(?:\.[\w-]{1,63}){1,8}/gi;
+
+/** Splits plain text at the web and email addresses in it. */
+export function findLinks(text: string): { text: string; href?: string }[] {
+  const parts: { text: string; href?: string }[] = [];
+  let done = 0;
+  for (const m of text.matchAll(LINK)) {
+    let found = m[0];
+    // The end of a sentence isn't part of the address. A bracket is when it was opened there.
+    while (/[.,;:!?'*_\])}\u2019\u201d\u2026]$/.test(found)) {
+      if (found.endsWith(')') && found.split('(').length >= found.split(')').length) break;
+      found = found.slice(0, -1);
+    }
+    const href = /^https?:/i.test(found) ? found : /^www\./i.test(found) ? `https://${found}` : `mailto:${found}`;
+    if (!URL.canParse(href)) continue;
+    if (m.index > done) parts.push({ text: text.slice(done, m.index) });
+    parts.push({ text: found, href });
+    done = m.index + found.length;
+  }
+  if (done < text.length) parts.push({ text: text.slice(done) });
+  return parts;
 }
 
 export const forwardSubject = (subject: string) => (/^fwd?:/i.test(subject) ? subject : `Fwd: ${subject}`);

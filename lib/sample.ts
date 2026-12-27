@@ -27,6 +27,9 @@ const photo = (sky: string, sun: string, hill: string, x: number) =>
 
 const INVOICE = "%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj\n3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 612 792]/Resources<</Font<</F1 5 0 R>>>>/Contents 4 0 R>>endobj\n4 0 obj<</Length 140>>stream\nBT /F1 28 Tf 60 700 Td (Invoice 20418) Tj /F1 14 Tf 0 -44 Td (Starter hosting, December) Tj 0 -24 Td (Amount due: $14.00 on January 3) Tj ET\nendstreamendobj\n5 0 obj<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>endobj\nxref\n0 6\n0000000000 65535 f \n0000000009 00000 n \n0000000052 00000 n \n0000000101 00000 n \n0000000211 00000 n \n0000000397 00000 n \ntrailer<</Size 6/Root 1 0 R>>\nstartxref\n458\n%%EOF";
 
+/** Inside the email, because the made-up sites have none to load. */
+const LOGO = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="120" height="32" viewBox="0 0 120 32"><path d="M4 26V6l16 20V6" fill="none" stroke="#1b4b8a" stroke-width="4"/><text x="30" y="22" font-family="Arial" font-size="17" font-weight="700" fill="#1b4b8a">Northside</text></svg>')}`;
+
 const SAMPLES: Sample[] = [
   {
     who: ['Priya Nair', 'priya@fernandfold.example'], to: 0, subject: 'Website for our paper studio', labels: [0],
@@ -45,7 +48,7 @@ const SAMPLES: Sample[] = [
     who: ['Northside Hosting', 'billing@northside.example'], to: 1, subject: 'Your December invoice', hoursAgo: 20, labels: [1],
     messages: [{
       text: 'Invoice 20418. Amount due: $14.00 on January 3.',
-      html: '<div style="font-family:Arial;max-width:520px"><img src="https://northside.example/logo.png" width="120" alt="Northside"><h2 style="color:#1b4b8a">Your December invoice</h2><p>Hi Sam, your invoice is ready.</p><table cellpadding="8" style="border:1px solid #ddd;width:100%"><tr><td>Starter hosting</td><td align="right">$14.00</td></tr><tr><td><b>Due January 3</b></td><td align="right"><b>$14.00</b></td></tr></table><p><a href="https://northside.example/invoice">View invoice</a></p><script>document.body.innerHTML="script ran"</script></div>',
+      html: `<div style="font-family:Arial;max-width:520px"><img src="${LOGO}" width="120" alt="Northside"><h2 style="color:#1b4b8a">Your December invoice</h2><p>Hi Sam, your invoice is ready.</p><table cellpadding="8" style="border:1px solid #ddd;width:100%"><tr><td>Starter hosting</td><td align="right">$14.00</td></tr><tr><td><b>Due January 3</b></td><td align="right"><b>$14.00</b></td></tr></table><p><a href="https://northside.example/invoice">View invoice</a></p><script>document.body.innerHTML="script ran"</script></div>`,
       files: [['invoice-20418.pdf', 'application/pdf', INVOICE]],
     }],
   },
@@ -78,7 +81,10 @@ const SAMPLES: Sample[] = [
   },
   {
     who: ['Lucky Prize Center', 'winner@prize.example'], to: 1, subject: 'You have been selected!!!', hoursAgo: 30, unread: true, folder: 'spam',
-    messages: [{ text: 'Congratulations! Reply within 24 hours to claim your prize.' }],
+    messages: [{
+      text: 'Congratulations! Reply within 24 hours to claim your prize.',
+      html: '<div style="font-family:Arial;text-align:center"><img src="https://prize.example/winner.png" width="480" alt="You won!"><h2 style="color:#b3261e">Congratulations!</h2><p>Reply within 24 hours to claim your prize.</p></div>',
+    }],
   },
   {
     who: ['Ruth Adler', 'ruth@adlerbooks.example'], to: 0, subject: 'Opening hours on the site', hoursAgo: 30, labels: [0, 2],

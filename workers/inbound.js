@@ -4,7 +4,7 @@
  * It runs on Cloudflare. Paste it into a Worker, point the routing rules at
  * it, and set these variables there:
  *   INBOUND_URL           https://<the app>/api/inbound
- *   INBOUND_EMAIL_SECRET  the key made on the Settings page (add it as a secret)
+ *   INBOUND_EMAIL_SECRET  the key the setup guide makes (add it as a secret)
  *   BACKUP_TO             a mailbox elsewhere that gets a copy of everything,
  *                         verified under Email Routing > Destination addresses
  */

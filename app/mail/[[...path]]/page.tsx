@@ -15,7 +15,7 @@ import { SidebarTrigger } from '@/components/ui/sidebar';
 import { isSignedIn, requireUser } from '@/lib/auth';
 import { listDrafts } from '@/lib/drafts';
 import { type ListQuery, getCounts, getThread, listThreads } from '@/lib/mailbox';
-import { type Place, placeLink, readPlace } from '@/lib/links';
+import { type Place, placeLink, readPlace, toCode } from '@/lib/links';
 import { getLabels } from '@/lib/rules';
 import { getSettings } from '@/lib/settings';
 import { shortAddress } from '@/lib/text';
@@ -74,6 +74,8 @@ export default async function ListPage(props: Props) {
   await requireUser();
   if (!(await props.params).path) redirect(placeLink({ folder: 'inbox' }));
   const [at, sp, { addresses, prefs, lastTick }, jar] = await Promise.all([where(props), props.searchParams, getSettings(), cookies()]);
+  // Nothing can arrive or leave without an address.
+  if (addresses.length === 0) redirect('/setup');
   if (!at) notFound();
   const { place, view, label, search, title } = at;
   const base = placeLink({ ...place, thread: undefined });
@@ -142,6 +144,9 @@ export default async function ListPage(props: Props) {
     goTo({ user: user < 0 ? undefined : user });
   }
 
+  const spot = threads.findIndex((t) => t.id === open?.thread.id);
+  const beside = (by: number) => (spot >= 0 && threads[spot + by] ? `${base}/${toCode(threads[spot + by].id)}${link()}` : undefined);
+
   return (
     <div className={PANES}>
       <section data-list className={cn(LIST, open && 'max-md:hidden')} aria-label={title}>
@@ -162,7 +167,7 @@ export default async function ListPage(props: Props) {
           </nav>
         )}
       </section>
-      {open ? <Conversation key={open.thread.id} {...open} back={`${base}${link()}`} /> : <Nothing pane>Choose a conversation to read it.</Nothing>}
+      {open ? <Conversation key={open.thread.id} {...open} back={`${base}${link()}`} newer={beside(-1)} older={beside(1)} /> : <Nothing pane>Choose a conversation to read it.</Nothing>}
       {!open && <WriteButton />}
     </div>
   );

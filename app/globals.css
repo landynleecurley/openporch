@@ -121,4 +121,9 @@
 
 /* Phones zoom in on anything smaller while you type. */
 @media (max-width: 767px), (pointer: coarse) { input, select, textarea, [contenteditable='true'] { font-size: 16px !important; } }
-@media print { [data-radix-popper-content-wrapper], [data-sonner-toaster] { display: none !important; } }
+@media print {
+  /* Paper is white, whatever the screen was. */
+  :root:root { color-scheme: light; }
+  [data-printing] [data-message]:not([data-print]) { display: none; }
+  [data-radix-popper-content-wrapper], [data-sonner-toaster] { display: none !important; }
+}

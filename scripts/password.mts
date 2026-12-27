@@ -1,16 +1,14 @@
 import { spawnSync } from 'node:child_process';
-import { randomBytes } from 'node:crypto';
 import { createInterface } from 'node:readline/promises';
 import encodeQR from 'qr';
 import { APP_NAME } from '../lib/brand.ts';
-import { hashPassword, newTotpSecret } from '../lib/credentials.ts';
+import { hashPassword, newSettingsKey, newTotpSecret, totpLink } from '../lib/credentials.ts';
 
 /* `npm run password` prints what signing in needs. With `-- --vercel` it goes to the linked Vercel project instead. */
 
 /** A QR code for an authenticator app, drawn here so the key goes nowhere else. Two squares share one character. */
 function showCode(secret: string) {
-  const link = `otpauth://totp/${APP_NAME}?secret=${secret}&issuer=${APP_NAME}`;
-  const rows = encodeQR(link, 'raw', { ecc: 'low', border: 3 });
+  const rows = encodeQR(totpLink(secret, APP_NAME), 'raw', { ecc: 'low', border: 3 });
   // Black on white in any theme.
   const [black, white] = [16, 231];
   const lines = rows.filter((_, y) => y % 2 === 0).map((top, i) => top.map((dark, x) => {
@@ -25,7 +23,7 @@ let password = await rl.question('Choose a password (at least 8 characters): ');
 while (password.length < 8) password = await rl.question('Too short. Try one with at least 8 characters: ');
 rl.close();
 const secret = newTotpSecret();
-const values = { APP_PASSWORD_HASH: hashPassword(password), TOTP_SECRET: secret, SETTINGS_KEY: randomBytes(32).toString('base64url') };
+const values = { APP_PASSWORD_HASH: hashPassword(password), TOTP_SECRET: secret, SETTINGS_KEY: newSettingsKey() };
 
 if (process.argv.includes('--vercel')) {
   for (const [name, value] of Object.entries(values)) {

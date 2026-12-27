@@ -19,11 +19,19 @@ async function openLocal(): Promise<PGlite> {
   return db;
 }
 
+/** Vercel has no disk to keep the local file on, so there it needs a real database. */
+export const hasDatabase = () => DEMO || !!process.env.DATABASE_URL || !process.env.VERCEL;
+
+/** Makes the tables in a database that is still empty. */
+export async function makeTables(): Promise<void> {
+  for (const statement of SCHEMA) await query(statement);
+}
+
 export async function query<T>(text: string, params: unknown[] = []): Promise<T[]> {
   if (DEMO) return queryDemo<T>(text, params);
   const url = process.env.DATABASE_URL;
   if (url) return (await neon(url).query(text, params)) as T[];
-  if (process.env.VERCEL) throw new Error('DATABASE_URL is not set');
+  if (!hasDatabase()) throw new Error('DATABASE_URL is not set');
   store.localDb ??= openLocal();
   return (await (await store.localDb).query<T>(text, params)).rows;
 }

@@ -4,10 +4,10 @@ import { useState, useTransition } from 'react';
 import { newInboundKeyAction } from '@/app/actions';
 import { Button } from '@/components/ui/button';
 import { CopyButton } from './CopyButton';
-import { useMail } from './Mail';
+import { useQuestion } from './useQuestion';
 
 export function InboundKey({ exists }: { exists: boolean }) {
-  const { confirm } = useMail();
+  const { ask, dialog } = useQuestion();
   const [key, setKey] = useState('');
   const [failed, setFailed] = useState(false);
   const [pending, start] = useTransition();
@@ -22,7 +22,7 @@ export function InboundKey({ exists }: { exists: boolean }) {
     );
   }
   const make = async () => {
-    if (exists && !(await confirm({ title: 'Make a new key?', text: 'Mail stops arriving here until you put the new key in the Worker.', yes: 'Make a new key' }))) return;
+    if (exists && (await ask({ title: 'Make a new key?', text: 'Mail stops arriving here until you put the new key in the Worker.', yes: 'Make a new key' })) === null) return;
     start(async () => {
       try {
         setFailed(false);
@@ -38,6 +38,7 @@ export function InboundKey({ exists }: { exists: boolean }) {
       <Button type="button" variant="outline" size="sm" disabled={pending} onClick={() => void make()}>
         {exists ? 'Make a new key' : 'Make a key'}
       </Button>
+      {dialog}
       {failed && <small role="alert" className="w-full text-destructive">That didn&apos;t work. Reload the page and try again.</small>}
     </>
   );

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { checkPassword, checkTotp, hashPassword, newTotpSecret, totp } from '../lib/credentials.ts';
-import { failedChecks, htmlToText, isAutomatic, logoType, messageIds, parseMailto, parseRecipients, replySubject, shortAddress, splitQuoted, unsubscribeWay } from '../lib/text.ts';
+import { failedChecks, findLinks, htmlToText, initials, isAutomatic, logoType, messageIds, parseMailto, parseRecipients, replySubject, shortAddress, splitQuoted, unsubscribeWay } from '../lib/text.ts';
 
 test('addresses are shortened unless two domains share the name', () => {
   const all = ['hello@one.com', 'hello@two.com', 'sales@one.com'];
@@ -91,4 +91,27 @@ test('mail nobody should be answered for', () => {
   assert.equal(auto({ 'return-path': '<>' }), true);
   for (const from of ['no-reply@x.co', 'noreply@x.co', 'mailer-daemon@x.co', 'bounce@x.co']) assert.equal(auto({}, from), true, from);
   assert.equal(auto({}, 'norepta@x.co'), false);
+});
+
+test('addresses in plain text become links', () => {
+  const links = (s: string) => findLinks(s).filter((p) => p.href).map((p) => [p.text, p.href]);
+  const same = (s: string) => assert.equal(findLinks(s).map((p) => p.text).join(''), s);
+  assert.deepEqual(links('See https://a.test/x?b=1&c=2, or www.b.test/old).'), [['https://a.test/x?b=1&c=2', 'https://a.test/x?b=1&c=2'], ['www.b.test/old', 'https://www.b.test/old']]);
+  assert.deepEqual(links('(https://a.test/wiki/Porch_(house)) and <ann+x@b.co.uk>.'), [['https://a.test/wiki/Porch_(house)', 'https://a.test/wiki/Porch_(house)'], ['ann+x@b.co.uk', 'mailto:ann+x@b.co.uk']]);
+  assert.deepEqual(links('javascript:alert(1) data:text/html,x file:///etc 12:30 a.b 5@ @me'), []);
+  assert.deepEqual(findLinks('nothing here'), [{ text: 'nothing here' }]);
+  assert.deepEqual(findLinks(''), []);
+  for (const s of ['See https://a.test/x?b=1&c=2, or www.b.test/old).', 'a@b.co', 'https://', 'https://[bad and more', 'x www.a.test. y']) same(s);
+  const start = Date.now();
+  for (const s of ['a'.repeat(300_000), 'www.'.repeat(80_000), `https://${')'.repeat(300_000)}`, 'a.'.repeat(150_000) + '@']) same(s);
+  assert.ok(Date.now() - start < 1500, 'long text is quick');
+});
+
+test('people get letters for a picture', () => {
+  assert.equal(initials('Priya Nair', 'p@x.test'), 'PN');
+  assert.equal(initials('The Layout Letter', 'p@x.test'), 'TL');
+  assert.equal(initials('"Élodie"', 'p@x.test'), 'É');
+  assert.equal(initials('no-reply@shop.test', 'no-reply@shop.test'), 'NT');
+  assert.equal(initials('***', 'zed@x.test'), 'Z');
+  assert.equal(initials('', ''), '?');
 });

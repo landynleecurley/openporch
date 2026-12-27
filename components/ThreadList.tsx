@@ -209,7 +209,7 @@ function Row({ thread: t, href, open, picked, onPick, addresses, view }: {
           {addresses.length > 1 && <span className="max-w-28 truncate">{shortAddress(t.address, addresses)}</span>}
           {t.hasFiles && <Paperclip className="size-3.5 shrink-0" role="img" aria-label="Has attachments" />}
         </span>
-        <span className="col-span-2 mr-8 truncate text-muted-foreground group-data-[density=compact]/shell:hidden">{t.snippet}</span>
+        <span className="col-span-2 mr-8 min-h-5 truncate text-muted-foreground group-data-[density=compact]/shell:hidden">{t.snippet}</span>
       </Link>
       <Tool plain label={t.starred ? 'Remove star' : 'Star'} keys="s" aria-pressed={t.starred} size="icon-sm" className="absolute right-2 bottom-1 max-md:right-0.5 max-md:bottom-0 group-data-[density=compact]/shell:bottom-0"
         onClick={() => mail.act([t.id], t.starred ? 'unstar' : 'star')}>

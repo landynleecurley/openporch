@@ -67,7 +67,7 @@ export function Shortcuts() {
         case 'e': case '#': case '!': case 's': case 'b': case 'l': case 'I': case 'U': {
           // First whatever is selected, then the row you're on, then the open conversation.
           const selected = document.querySelector('[data-selected]');
-          const convo = document.querySelector('[data-convo-bar]');
+          const convo = document.querySelector('[data-convo]');
           return go((selected && one(e.key, selected)) || (row && !selected && one(e.key, row)) || (convo && one(e.key, convo)));
         }
       }

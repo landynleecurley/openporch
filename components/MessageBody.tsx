@@ -1,128 +1,186 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useRef, useState, useSyncExternalStore } from 'react';
+import { Ellipsis, ImageOff } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { splitQuoted } from '@/lib/text';
+import { textToHtml } from '@/lib/html';
+import { findLinks, parseMailto, splitQuoted } from '@/lib/text';
 import type { AttachmentRow } from '@/lib/types';
+import { cn } from '@/lib/utils';
+import { breakLongWords, dropTrackers, fit, frame, hasColors, hasRemote, repeated, setLook, standInForPictures } from './frame';
+import { useMail } from './Mail';
 
-/**
- * An email's own HTML runs in a frame that can't run scripts, submit forms or
- * load anything from the internet. Pictures are held back because loading one
- * tells the sender you opened the email.
- */
-function frame(html: string, files: AttachmentRow[], pictures: boolean): string {
-  const images = pictures ? "'self' data: https:" : "'self' data:";
-  const inline = html.replace(/cid:([^"'\s)>]+)/gi, (whole, id: string) => {
-    let wanted = id;
-    try { wanted = decodeURIComponent(id); } catch { /* Not encoded after all. */ }
-    const file = files.find((f) => f.saved && f.contentId === wanted);
-    return file ? `/attachments/${file.id}` : whole;
-  });
-  return `<!doctype html><html><head><meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src ${images}; form-action 'none'; base-uri 'none'">
-<meta name="referrer" content="no-referrer">
-<style>html{color-scheme:light}body{margin:0;padding:16px;background:#fff;color:#1d1f1c;font:15px/1.55 system-ui,sans-serif;overflow-wrap:anywhere}img{max-width:100%;height:auto}[hidden]{display:none!important}</style>
-</head><body>${inline}</body></html>`;
+const DARK = '(prefers-color-scheme: dark)';
+const onScheme = (changed: () => void) => {
+  const query = matchMedia(DARK);
+  query.addEventListener('change', changed);
+  return () => query.removeEventListener('change', changed);
+};
+
+/** Shows and hides the older email under this one. */
+function Earlier({ open, onToggle }: { open: boolean; onToggle: () => void }) {
+  const label = open ? 'Hide earlier message' : 'Show earlier message';
+  return (
+    <Button type="button" variant="secondary" aria-expanded={open} aria-label={label} title={label} onClick={onToggle}
+      className="mt-3 h-5 rounded-full px-2.5 text-muted-foreground has-[>svg]:px-2.5 max-md:h-7 print:hidden"><Ellipsis /></Button>
+  );
 }
 
-/** Where the email someone answered starts, in the ways mail apps mark it. */
-const QUOTE = '.gmail_quote, .yahoo_quoted, blockquote[type="cite"], #appendonsend, #divRplyFwdMsg, .moz-cite-prefix, .protonmail_quote';
-
-/** The parts of an email that only repeat the one before it. Empty when that's all there is. */
-function repeated(doc: Document): HTMLElement[] {
-  const start = doc.querySelector<HTMLElement>(QUOTE);
-  if (!start || /^\s*-+\s*forwarded message/i.test(start.textContent ?? '')) return [];
-  const before = doc.createRange();
-  before.setStart(doc.body, 0);
-  before.setEndBefore(start);
-  if (!before.toString().trim()) return [];
-  // Outlook only marks the beginning: everything after it is quoted too.
-  const parts = [start];
-  if (start.matches('#appendonsend, #divRplyFwdMsg, .moz-cite-prefix')) {
-    for (let next = start.nextElementSibling; next; next = next.nextElementSibling) parts.push(next as HTMLElement);
-  }
-  return parts;
-}
-
-export function MessageBody({ text, html, files, always = false }: {
-  text: string; html: string | null; files: AttachmentRow[];
-  /** Show pictures without asking. */
-  always?: boolean;
+export function MessageBody({ text, html, files, suspicious, spam }: {
+  text: string; html: string | null; files: AttachmentRow[]; suspicious: boolean;
+  /** Whether it's in Spam. */
+  spam: boolean;
 }) {
-  const [pictures, setPictures] = useState(always);
+  const mail = useMail();
+
+  /** Email links open a new email here, and links in a suspicious email ask first. */
+  const follow = (e: Pick<Event, 'preventDefault'>, a: HTMLAnchorElement) => {
+    const to = parseMailto(a.href);
+    if (to) {
+      e.preventDefault();
+      const { body, ...rest } = to;
+      mail.write({ ...rest, ...(body && { html: textToHtml(body) }) });
+    } else if (suspicious) {
+      e.preventDefault();
+      const { href, host } = a;
+      void mail.confirm({ title: 'Open this link?', text: `It goes to ${host || href.slice(0, 80)}. This email may not be from who it says.`, yes: 'Open it', bad: true })
+        .then((yes) => { if (yes) window.open(href, '_blank', 'noopener,noreferrer'); });
+    }
+  };
+
+  if (!html) return <TextBody text={text} follow={follow} />;
+  return <HtmlBody html={html} files={files} always={mail.prefs.pictures && !suspicious && !spam} follow={follow} />;
+}
+
+type Follow = (e: Pick<Event, 'preventDefault'>, a: HTMLAnchorElement) => void;
+
+function TextBody({ text, follow }: { text: string; follow: Follow }) {
+  const [open, setOpen] = useState(false);
+  const { fresh, quoted } = splitQuoted(text);
+  // What mail apps put above a signature.
+  const end = /\n-- ?\n(?![\s\S]*\n-- ?\n)/.exec(fresh)?.index ?? fresh.length;
+  const linked = (s: string) => findLinks(s).map((p, i) => (p.href
+    ? <a key={i} href={p.href} target="_blank" rel="noopener noreferrer" className="text-primary underline underline-offset-2" onClick={(e) => follow(e, e.currentTarget)}>{p.text}</a>
+    : p.text));
+  return (
+    // The same letters as HTML emails, which can't load this page's font.
+    <div className="text-[15px]/[1.6] wrap-anywhere" style={{ fontFamily: 'system-ui, sans-serif' }}>
+      {fresh ? <p className="whitespace-pre-wrap">{linked(fresh.slice(0, end))}</p> : <p className="text-muted-foreground">This email has no text.</p>}
+      {end < fresh.length && <p className="mt-4 whitespace-pre-wrap text-muted-foreground">{linked(fresh.slice(end).replace(/^\n-- ?\n/, ''))}</p>}
+      {quoted && <Earlier open={open} onToggle={() => setOpen(!open)} />}
+      {quoted && open && <p className="mt-3 border-l-2 pl-3 whitespace-pre-wrap text-muted-foreground print:hidden">{linked(quoted)}</p>}
+    </div>
+  );
+}
+
+function HtmlBody({ html, files, always, follow }: {
+  html: string; files: AttachmentRow[]; follow: Follow;
+  /** Show pictures without asking. */
+  always: boolean;
+}) {
+  const { theme } = useMail().prefs;
+  const [asked, setAsked] = useState(false);
+  const pictures = always || asked;
   /** Whether the earlier email under this one is folded away. */
   const [quote, setQuote] = useState<'none' | 'folded' | 'open'>('none');
-  const [height, setHeight] = useState(160);
+  /** Nothing shows until it has its size and colors. */
+  const [height, setHeight] = useState<number | null>(null);
   const ref = useRef<HTMLIFrameElement>(null);
+  const system = useSyncExternalStore(onScheme, () => matchMedia(DARK).matches, () => false);
+  const dark = theme === 'dark' || (theme !== 'light' && system);
+  const look = !dark ? 'light' : hasColors(html) ? 'paper' : 'dark';
+
+  const prepare = useEffectEvent((doc: Document) => {
+    setLook(doc, look);
+    standInForPictures(doc, !pictures);
+    breakLongWords(doc);
+    for (const a of doc.querySelectorAll('a')) {
+      a.target = '_blank';
+      a.rel = 'noopener noreferrer';
+      // Where it really goes, for windows that don't say.
+      a.title ||= a.href;
+    }
+    const parts = repeated(doc);
+    for (const p of parts) { p.hidden = quote !== 'open'; p.dataset.quoted = ''; }
+    if (parts.length > 0 && quote === 'none') setQuote('folded');
+  });
+  const click = useEffectEvent((e: MouseEvent) => {
+    const a = (e.target as Element).closest?.<HTMLAnchorElement>('a[href]');
+    if (!a) return;
+    const spot = a.getAttribute('href')!;
+    if (!spot.startsWith('#')) return follow(e, a);
+    // A link to further down the same email.
+    e.preventDefault();
+    const doc = a.ownerDocument;
+    (doc.getElementById(spot.slice(1)) ?? doc.getElementsByName(spot.slice(1))[0])?.scrollIntoView({ block: 'start' });
+  });
 
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
+    let done: Document | null = null;
+    let next = 0;
     let observer: ResizeObserver | undefined;
+    const measure = () => { if (done?.body) setHeight(fit(done)); };
     const setUp = () => {
       const doc = el.contentDocument;
-      if (!doc?.body) return;
-      for (const a of doc.querySelectorAll('a')) {
-        a.target = '_blank';
-        a.rel = 'noopener noreferrer';
-      }
-      const parts = repeated(doc);
-      for (const p of parts) { p.hidden = true; p.dataset.quoted = ''; }
-      if (parts.length > 0) setQuote('folded');
-      const fit = () => setHeight(Math.min(doc.body.scrollHeight + 4, 20_000));
-      fit();
-      observer?.disconnect();
-      observer = new ResizeObserver(fit);
+      if (!doc?.body || doc.URL === 'about:blank' || doc === done) return;
+      done = doc;
+      prepare(doc);
+      measure();
+      observer = new ResizeObserver(() => { cancelAnimationFrame(next); next = requestAnimationFrame(measure); });
       observer.observe(doc.body);
+      doc.addEventListener('click', click);
+      // Shortcuts keep working after a click inside the email.
+      doc.addEventListener('keydown', (e) => {
+        const { key, metaKey, ctrlKey, altKey, shiftKey, repeat } = e;
+        if (!el.dispatchEvent(new KeyboardEvent('keydown', { key, metaKey, ctrlKey, altKey, shiftKey, repeat, bubbles: true, cancelable: true }))) e.preventDefault();
+      });
+    };
+    // It's there before its pictures are, which "load" waits for.
+    const check = () => {
+      if (el.contentDocument?.readyState !== 'loading') setUp();
+      if (!done) next = requestAnimationFrame(check);
     };
     el.addEventListener('load', setUp);
-    // On a fresh page the frame can finish before React is listening.
-    if (el.contentDocument?.readyState === 'complete') setUp();
+    check();
     return () => {
       el.removeEventListener('load', setUp);
+      cancelAnimationFrame(next);
       observer?.disconnect();
     };
-  }, []);
+  }, [pictures]);
 
-  if (!html) {
-    const { fresh, quoted } = splitQuoted(text);
-    return (
-      <div className="max-w-[68ch] text-[15px]/relaxed wrap-anywhere">
-        <p className="whitespace-pre-wrap">{fresh || '(empty email)'}</p>
-        {quoted && (
-          <details className="mt-3 text-sm text-muted-foreground print:hidden">
-            <summary>Earlier message</summary>
-            <p className="mt-2 whitespace-pre-wrap">{quoted}</p>
-          </details>
-        )}
-      </div>
-    );
-  }
+  useEffect(() => {
+    const doc = ref.current?.contentDocument;
+    if (doc) setLook(doc, look);
+  }, [look]);
 
-  const remote = /(?:src|background)\s*=\s*["']?\s*https?:|url\(\s*["']?https?:/i.test(html);
   return (
     <>
-      {remote && !pictures && (
-        <p className="mb-2.5 text-sm text-muted-foreground print:hidden">
-          Pictures are hidden so the sender can&apos;t tell you opened this.{' '}
-          <Button type="button" variant="link" className="h-auto p-0 underline" onClick={() => setPictures(true)}>Show pictures</Button>
-        </p>
+      {!pictures && hasRemote(dropTrackers(html)) && (
+        <div className="mb-3 flex items-center gap-2.5 rounded-lg bg-muted py-1.5 pr-1.5 pl-3 text-[13px]/snug text-muted-foreground print:hidden">
+          <ImageOff className="size-4 shrink-0" />
+          <span className="mr-auto">Pictures are hidden<span className="hidden @md:inline"> so the sender can&apos;t tell you opened this</span>.</span>
+          <Button type="button" variant="outline" size="sm" className="text-foreground" onClick={() => setAsked(true)}>Show pictures</Button>
+        </div>
       )}
       <iframe
+        key={String(pictures)}
         ref={ref}
         title="Email"
         // Same origin only so its height can be measured. It still can't run scripts.
         sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox"
         srcDoc={frame(html, files, pictures)}
-        style={{ height }}
-        className="block w-full rounded-md border bg-white"
+        style={{ height: height ?? 160 }}
+        className={cn('block w-full rounded-lg', height === null && 'opacity-0')}
       />
       {quote !== 'none' && (
-        <Button type="button" variant="link" size="sm" className="px-0 text-muted-foreground print:hidden" aria-expanded={quote === 'open'} onClick={() => {
+        <Earlier open={quote === 'open'} onToggle={() => {
           const doc = ref.current?.contentDocument;
           if (doc) for (const p of doc.querySelectorAll<HTMLElement>('[data-quoted]')) p.hidden = quote === 'open';
           setQuote(quote === 'open' ? 'folded' : 'open');
-        }}>{quote === 'open' ? 'Hide earlier message' : 'Show earlier message'}</Button>
+        }} />
       )}
     </>
   );

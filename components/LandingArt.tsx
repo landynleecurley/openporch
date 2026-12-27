@@ -198,7 +198,7 @@ export const DatabaseScene = () => (
 export const PicturesScene = () => (
   <Scene>
     <Paper className="absolute top-[7.2em] left-[5em] grid w-[22em] gap-[1em] p-[1.3em]">
-      <div className="flex items-baseline justify-between"><b>Paper Supply Co.</b><span className="text-[.75em] text-muted-foreground">9:12 AM</span></div>
+      <div className="flex items-baseline justify-between"><b>Lucky Prize Center</b><span className="text-[.75em] text-muted-foreground">9:12 AM</span></div>
       <p className="text-[.84em] text-muted-foreground">Pictures are hidden so the sender can&apos;t tell you opened this. <span className="font-medium text-primary underline underline-offset-3">Show pictures</span></p>
       <div className="grid grid-cols-[1.6fr_1fr] gap-[.8em]">
         {[0, 1].map((i) => <span key={i} className="grid h-[5.6em] place-items-center rounded-[.5em] border border-dashed border-input text-muted-foreground"><ImageOff className="size-[1.5em]" /></span>)}

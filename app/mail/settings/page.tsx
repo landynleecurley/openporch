@@ -1,44 +1,41 @@
 import type { Metadata } from 'next';
-import { readFile } from 'node:fs/promises';
-import { join } from 'node:path';
 import { Suspense } from 'react';
-import { headers } from 'next/headers';
-import { CopyButton } from '@/components/CopyButton';
-import { InboundKey } from '@/components/InboundKey';
+import Link from 'next/link';
 import { OWNED, Section } from '@/components/Section';
 import { SettingsForm } from '@/components/SettingsForm';
 import { Time } from '@/components/Time';
+import { Button } from '@/components/ui/button';
 import { requireUser } from '@/lib/auth';
 import { DEMO } from '@/lib/config';
-import { lookUpIncoming } from '@/lib/domain';
+import { lookUpDomain } from '@/lib/domain';
 import { lastReceived } from '@/lib/mailbox';
-import { getSettings, inboundHash } from '@/lib/settings';
+import { getSettings } from '@/lib/settings';
+import { domainOf } from '@/lib/text';
 
 export const metadata: Metadata = { title: 'Settings' };
 
 async function DomainStatus({ domain }: { domain: string }) {
-  const mail = await lookUpIncoming(domain);
+  const { incoming } = await lookUpDomain(domain);
   return (
-    <span className="text-muted-foreground">
-      {mail.to === 'cloudflare' && 'Incoming mail goes to Cloudflare.'}
-      {mail.to === 'elsewhere' && `Incoming mail goes to ${mail.host}, not Cloudflare.`}
-      {mail.to === 'nobody' && 'Nothing receives mail for this domain yet.'}
-      {mail.to === 'unknown' && "Couldn't look this domain up just now."}
-    </span>
+    <>
+      <span className="flex-1 text-muted-foreground">
+        {incoming.to === 'cloudflare' && 'Incoming mail goes to Cloudflare.'}
+        {incoming.to === 'elsewhere' && `Incoming mail goes to ${incoming.host}, not Cloudflare.`}
+        {incoming.to === 'nobody' && 'Nothing receives mail for this domain yet.'}
+        {incoming.to === 'unknown' && "Couldn't look this domain up just now."}
+      </span>
+      {!DEMO && incoming.to !== 'cloudflare' && (
+        <Button asChild variant="outline" size="sm"><Link href={`/setup?domain=${encodeURIComponent(domain)}`} prefetch={false}>Connect it</Link></Button>
+      )}
+    </>
   );
 }
 
 export default async function SettingsPage() {
   await requireUser();
-  const [settings, last, h, worker] = await Promise.all([
-    getSettings(),
-    lastReceived(),
-    headers(),
-    readFile(join(process.cwd(), 'workers/inbound.js'), 'utf8'),
-  ]);
+  const [settings, last] = await Promise.all([getSettings(), lastReceived()]);
   const { name, addresses, accountId, logo, token, tokenLost, lastTick } = settings;
-  const domains = [...new Set(addresses.map((a) => a.split('@')[1]))];
-  const url = `${h.get('x-forwarded-proto') ?? 'http'}://${h.get('host')}/api/inbound`;
+  const domains = [...new Set(addresses.map(domainOf))];
 
   return (
     <>
@@ -65,39 +62,17 @@ export default async function SettingsPage() {
             ))}
           </ul>
         )}
-        <h3 className="-mb-2 text-sm font-medium">Connect your domain</h3>
-        <ol className="grid list-decimal gap-5 pl-5 text-sm/relaxed marker:text-muted-foreground [&_code]:font-mono [&_code]:text-[13px] [&_code]:wrap-anywhere">
-          <li>
-            <p className="mb-2.5">In Cloudflare, create a Worker and replace its code with this.</p>
-            <CopyButton text={worker}>Copy the Worker code</CopyButton>
-          </li>
-          <li>
-            <p className="mb-2.5">Add these to the Worker as variables. Make the key a secret.</p>
-            <dl className="divide-y rounded-md border [&_dd]:flex [&_dd]:flex-wrap [&_dd]:items-center [&_dd]:gap-x-3 [&_dd]:gap-y-2 [&_dd]:text-muted-foreground [&_dt]:mb-1 [&_dt]:font-mono [&_dt]:text-[13px] [&_dt]:font-medium [&>div]:px-3 [&>div]:py-2.5">
-              <div>
-                <dt>INBOUND_URL</dt>
-                <dd><code className="text-foreground">{url}</code><CopyButton text={url}>Copy</CopyButton></dd>
-              </div>
-              <div>
-                <dt>INBOUND_EMAIL_SECRET</dt>
-                <dd><InboundKey exists={inboundHash(settings) !== null} /></dd>
-              </div>
-              <div>
-                <dt>BACKUP_TO</dt>
-                <dd>A mailbox somewhere else that gets a copy of everything. Cloudflare asks you to confirm it first.</dd>
-              </div>
-            </dl>
-          </li>
-          <li>
-            On the Worker&apos;s Triggers page, add a Cron Trigger of <code>*/30 * * * *</code>. It sends scheduled emails on
-            time and empties old trash while the app is closed.{' '}
-            {lastTick ? <>It last ran <Time at={lastTick} long />.</> : "It hasn't run yet."}
-          </li>
-          <li>
-            In Email Routing, send the domain&apos;s mail to that Worker. This moves all of its incoming mail away
-            from your current provider, so do it last.
-          </li>
-        </ol>
+        {DEMO ? <p className="text-sm text-muted-foreground">In your own copy, a guide takes you through connecting your domain.</p> : (
+          <>
+            <p className="text-sm text-muted-foreground">
+              {lastTick ? <>Cloudflare&apos;s timer last ran <Time at={lastTick} long />. It sends scheduled emails while the app is closed.</> : "Cloudflare's timer hasn't run yet, so scheduled emails only leave while the app is open."}
+            </p>
+            <div className="flex flex-wrap gap-2">
+              <Button asChild variant="outline"><Link href="/setup" prefetch={false}>Open the setup guide</Link></Button>
+              <Button asChild variant="ghost"><Link href="/setup/worker" prefetch={false}>Worker code and key</Link></Button>
+            </div>
+          </>
+        )}
       </Section>
     </>
   );

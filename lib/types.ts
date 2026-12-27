@@ -125,7 +125,7 @@ export type Prefs = {
   shortcuts: boolean;
   /** Newsletters and other mailing lists get their own tab in the inbox. */
   tabs: boolean;
-  /** Whether pictures in emails load without asking. */
+  /** Whether pictures in emails load without asking. Never in spam or suspicious emails. */
   pictures: boolean;
   /** Whether a phone has offered to install the app. It does so once. */
   askedInstall: boolean;
