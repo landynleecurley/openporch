@@ -1,6 +1,6 @@
 /*
  * Cloudflare Email Worker: hands every email for the domain to OpenPorch, and
- * with a Cron Trigger of * * * * * gets scheduled email sent on time.
+ * with a Cron Trigger of 0,30 * * * * gets scheduled email sent on time.
  * It runs on Cloudflare. Paste it into a Worker, point the routing rules at
  * it, and set these variables there:
  *   INBOUND_URL           https://<the app>/api/inbound

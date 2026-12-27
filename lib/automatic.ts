@@ -12,7 +12,7 @@ import { send } from './send';
 import { getSettings } from './settings';
 import { replySubject } from './text';
 
-/** Everything that happens by itself. Runs every minute from Cloudflare, and whenever the app is open. */
+/** Everything that happens by itself. Runs every half hour from Cloudflare, and whenever the app is open. */
 export async function tick(): Promise<void> {
   await sendDue();
   await emptyOldBins();

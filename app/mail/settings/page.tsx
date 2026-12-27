@@ -89,7 +89,7 @@ export default async function SettingsPage() {
             </dl>
           </li>
           <li>
-            On the Worker&apos;s Triggers page, add a Cron Trigger of <code>* * * * *</code>. It sends scheduled emails on
+            On the Worker&apos;s Triggers page, add a Cron Trigger of <code>*/30 * * * *</code>. It sends scheduled emails on
             time and empties old trash while the app is closed.{' '}
             {lastTick ? <>It last ran <Time at={lastTick} long />.</> : "It hasn't run yet."}
           </li>
