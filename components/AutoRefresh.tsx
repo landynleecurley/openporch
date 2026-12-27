@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import { placeLink } from '@/lib/links';
 import type { ThreadRow } from '@/lib/types';
 
-const EVERY = 60_000;
+const EVERY = 5_000;
 /** Notifications are a choice for this browser, so it's kept in it. */
 export const NOTIFY = 'notify';
 
@@ -17,8 +17,14 @@ export function wantsNotifications(): boolean {
   }
 }
 
-/** Brings in new mail while you're looking, and as soon as you come back. */
-export function AutoRefresh({ newest }: { newest: Pick<ThreadRow, 'id' | 'who' | 'subject' | 'at'> | null }) {
+type Props = {
+  newest: Pick<ThreadRow, 'id' | 'who' | 'subject' | 'at'> | null;
+  /** Mail can arrive at any moment. In the demo it can't. */
+  live: boolean;
+};
+
+/** Brings in new mail within seconds while you're looking, and as soon as you come back. */
+export function AutoRefresh({ newest, live }: Props) {
   const router = useRouter();
   const seen = useRef<number | null>(null);
 
@@ -26,22 +32,48 @@ export function AutoRefresh({ newest }: { newest: Pick<ThreadRow, 'id' | 'who' |
     // Search needs to know when your day starts.
     document.cookie = `tz=${encodeURIComponent(Intl.DateTimeFormat().resolvedOptions().timeZone)}; path=/; max-age=31536000; samesite=lax`;
     let last = Date.now();
-    const check = (wait: number) => {
-      const away = document.visibilityState !== 'visible' && !wantsNotifications();
-      if (away || !navigator.onLine || Date.now() - last < wait) return;
+    let used = last;
+    let asked = 0;
+    let mark: string | null = null;
+    const refresh = () => {
       last = Date.now();
       router.refresh();
     };
-    const timer = setInterval(() => check(EVERY - 1000), EVERY);
-    const back = () => { if (document.visibilityState === 'visible') check(5000); };
+    const look = async () => {
+      const visible = document.visibilityState === 'visible';
+      if (!navigator.onLine || (!visible && !wantsNotifications())) return;
+      const now = Date.now();
+      const inUse = visible && now - used < 10 * 60_000;
+      // Sends what's due and brings back what was snoozed. It wakes the database, so not all night.
+      if ((inUse || !live) && now - last >= 60_000) refresh();
+      if (!live || now - asked < (inUse ? EVERY : 30_000) - 500) return;
+      asked = now;
+      const res = await fetch('/api/changes').catch(() => null);
+      if (!res?.ok) return;
+      const next = await res.text();
+      if (mark !== null && next !== mark) refresh();
+      mark = next;
+    };
+    void look();
+    const timer = setInterval(look, EVERY);
+    const touched = () => { used = Date.now(); };
+    const back = () => {
+      if (document.visibilityState !== 'visible') return;
+      touched();
+      if (Date.now() - last > EVERY) refresh();
+    };
     document.addEventListener('visibilitychange', back);
     addEventListener('focus', back);
+    addEventListener('pointerdown', touched);
+    addEventListener('keydown', touched);
     return () => {
       clearInterval(timer);
       document.removeEventListener('visibilitychange', back);
       removeEventListener('focus', back);
+      removeEventListener('pointerdown', touched);
+      removeEventListener('keydown', touched);
     };
-  }, [router]);
+  }, [router, live]);
 
   useEffect(() => {
     const before = seen.current;

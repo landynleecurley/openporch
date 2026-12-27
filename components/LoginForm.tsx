@@ -5,6 +5,8 @@ import { signInAction } from '@/app/actions';
 import { Button } from '@/components/ui/button';
 import { Field, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
+// Android may offer to install the app while you're still here.
+import './install';
 
 export function LoginForm({ askCode }: { askCode: boolean }) {
   const [state, action, pending] = useActionState(signInAction, null);

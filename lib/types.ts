@@ -127,6 +127,8 @@ export type Prefs = {
   tabs: boolean;
   /** Whether pictures in emails load without asking. */
   pictures: boolean;
+  /** Whether a phone has offered to install the app. It does so once. */
+  askedInstall: boolean;
   signatures: Record<string, string>;
   vacation: Vacation;
 };

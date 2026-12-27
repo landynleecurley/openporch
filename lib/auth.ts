@@ -1,5 +1,6 @@
 import 'server-only';
 import { createHash, randomBytes } from 'node:crypto';
+import { unstable_cache } from 'next/cache';
 import { cookies, headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { DEMO } from './config';
@@ -16,11 +17,22 @@ const sha256 = (s: string) => createHash('sha256').update(s).digest('hex');
 export async function isSignedIn(): Promise<boolean> {
   if (DEMO) return (await visitor()) !== null;
   const token = (await cookies()).get(COOKIE)?.value;
-  if (!token) return false;
-  const rows = await query('SELECT 1 FROM sessions WHERE token_hash = $1 AND expires_at > now()', [
-    sha256(token),
-  ]);
-  return rows.length > 0;
+  return !!token && isOpen(sha256(token));
+}
+
+const isOpen = async (hash: string) =>
+  (await query('SELECT 1 FROM sessions WHERE token_hash = $1 AND expires_at > now()', [hash])).length > 0;
+
+// An error isn't remembered, so strangers can't fill the cache.
+const wasOpen = unstable_cache(async (hash: string) => {
+  if (!(await isOpen(hash))) throw new Error('Not signed in');
+  return true;
+}, ['session'], { revalidate: 86_400 });
+
+/** Like `isSignedIn`, but the database is only asked now and then. Not for anything that shows mail. */
+export async function isKnown(): Promise<boolean> {
+  const token = (await cookies()).get(COOKIE)?.value;
+  return !!token && wasOpen(sha256(token)).catch(() => false);
 }
 
 /** Call in every page, action and route that touches mail. */

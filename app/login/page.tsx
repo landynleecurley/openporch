@@ -6,10 +6,10 @@ import { Logo } from '@/components/Logo';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { isSignedIn } from '@/lib/auth';
-import { DEMO } from '@/lib/config';
+import { DEMO, installable } from '@/lib/config';
 import { getSettings } from '@/lib/settings';
 
-export const metadata: Metadata = { title: 'Sign in' };
+export const metadata: Metadata = { title: 'Sign in', ...installable };
 
 export default async function LoginPage() {
   if (await isSignedIn()) redirect('/mail');

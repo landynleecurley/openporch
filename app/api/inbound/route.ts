@@ -1,8 +1,8 @@
 import { createHash } from 'node:crypto';
-import { revalidatePath } from 'next/cache';
 import { after } from 'next/server';
 import PostalMime, { type Address } from 'postal-mime';
 import { answerWhileAway } from '@/lib/automatic';
+import { mailChanged } from '@/lib/changes';
 import { getThread, runFilters, saveMessage } from '@/lib/mailbox';
 import { DEMO } from '@/lib/config';
 import { fromCloudflare, getSettings } from '@/lib/settings';
@@ -101,7 +101,7 @@ export async function POST(request: Request) {
         await answerWhileAway({ from: EMAIL_RE.test(replyTo) ? replyTo : from, to: address, subject: clean(email.subject), messageId, refs });
       });
     }
-    revalidatePath('/', 'layout');
+    mailChanged();
   }
   return Response.json({ saved: !!saved });
 }

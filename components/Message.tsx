@@ -13,6 +13,7 @@ import { cn } from '@/lib/utils';
 import { Attachment } from './Attachment';
 import { useMail } from './Mail';
 import { MessageBody } from './MessageBody';
+import { SaveLink } from './SaveLink';
 import { Time } from './Time';
 import { Tool } from './Tool';
 
@@ -82,7 +83,7 @@ export function Message({ message: m, folded, onReply }: {
               )}
               <DropdownMenuItem onSelect={() => setTimeout(() => print(), 250)}>Print</DropdownMenuItem>
               <DropdownMenuItem asChild><a href={`/original/${m.id}`} target="_blank" rel="noopener">Show original</a></DropdownMenuItem>
-              <DropdownMenuItem asChild><a href={`/original/${m.id}?download`}>Download email</a></DropdownMenuItem>
+              <DropdownMenuItem asChild><SaveLink href={`/original/${m.id}?download`} name={`${m.subject.slice(0, 80) || 'email'}.eml`} type="message/rfc822">Download email</SaveLink></DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
         </div>

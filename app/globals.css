@@ -43,6 +43,12 @@
 :root:has([data-theme='light']) { color-scheme: light; }
 :root:has([data-theme='dark']) { color-scheme: dark; }
 
+/* Room for the iPhone's home bar. The installed app covers it, but reports none. */
+:root { --bar: env(safe-area-inset-bottom, 0px); }
+@media (display-mode: standalone) {
+  @supports (-webkit-touch-callout: none) { :root { --bar: max(env(safe-area-inset-bottom, 0px), 1.75rem); } }
+}
+
 /* The colors a label can have. */
 [data-color] { --label: light-dark(#5d6158, #b4b9ad); }
 [data-color='green'] { --label: light-dark(#1f6b4c, #8fd0a8); }
@@ -114,5 +120,5 @@
 }
 
 /* Phones zoom in on anything smaller while you type. */
-@media (max-width: 767px) { input, select, textarea { font-size: 16px !important; } }
+@media (max-width: 767px), (pointer: coarse) { input, select, textarea, [contenteditable='true'] { font-size: 16px !important; } }
 @media print { [data-radix-popper-content-wrapper], [data-sonner-toaster] { display: none !important; } }

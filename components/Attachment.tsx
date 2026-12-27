@@ -8,6 +8,7 @@ import { fileSize } from '@/lib/text';
 import type { AttachmentRow } from '@/lib/types';
 import { cn } from '@/lib/utils';
 import { OfficePreview, SHOWN } from './OfficePreview';
+import { SaveLink } from './SaveLink';
 import { Tool } from './Tool';
 
 function Note({ children }: { children: React.ReactNode }) {
@@ -76,7 +77,7 @@ export function Attachment({ file, inBody }: { file: AttachmentRow; inBody: bool
   const canOpen = file.saved && kind !== 'none' && kind !== 'audio';
   const about = `${kind === 'office' && !broken ? 'Simplified preview, ' : ''}${fileSize(file.size)}`;
   const download = (
-    <Tool plain asChild label={`Download ${file.name}`} className="print:hidden"><a href={`/attachments/${file.id}?download`}><Download /></a></Tool>
+    <Tool plain asChild label={`Download ${file.name}`} className="print:hidden"><SaveLink href={`/attachments/${file.id}?download`} name={file.name} type={file.type}><Download /></SaveLink></Tool>
   );
   const name = (small: string) => (
     <div className="mr-2 min-w-0 flex-1">

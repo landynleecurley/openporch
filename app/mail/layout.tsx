@@ -1,6 +1,7 @@
 import { cookies } from 'next/headers';
 import { after } from 'next/server';
 import { AutoRefresh } from '@/components/AutoRefresh';
+import { InstallApp } from '@/components/InstallApp';
 import { MailProvider } from '@/components/Mail';
 import { MailSidebar } from '@/components/MailSidebar';
 import { Shortcuts } from '@/components/Shortcuts';
@@ -9,13 +10,15 @@ import { SidebarInset, SidebarProvider } from '@/components/ui/sidebar';
 import { requireUser } from '@/lib/auth';
 import { tick } from '@/lib/automatic';
 import { SOURCE_URL } from '@/lib/brand';
-import { DEMO } from '@/lib/config';
+import { DEMO, installable } from '@/lib/config';
 import { getCounts, newestUnread } from '@/lib/mailbox';
 import { getLabels, getTemplates } from '@/lib/rules';
 import { getSettings } from '@/lib/settings';
 
 // Sending waits until an email can no longer be taken back, up to 30 seconds.
 export const maxDuration = 60;
+
+export const metadata = installable;
 
 export default async function MailLayout({ children }: { children: React.ReactNode }) {
   await requireUser();
@@ -27,7 +30,7 @@ export default async function MailLayout({ children }: { children: React.ReactNo
   return (
     <SidebarProvider defaultOpen={jar.get('sidebar_state')?.value !== 'false'} data-theme={prefs.theme} data-density={prefs.density}
       className="group/shell h-dvh min-h-0 print:block print:h-auto">
-      <AutoRefresh newest={newest} />
+      <AutoRefresh newest={newest} live={!DEMO} />
       <MailProvider addresses={addresses} labels={labels} templates={templates} prefs={prefs}>
         <MailSidebar addresses={addresses} counts={counts} logo={logo}>
           {DEMO ? (
@@ -38,6 +41,7 @@ export default async function MailLayout({ children }: { children: React.ReactNo
         </MailSidebar>
         <SidebarInset className="min-h-0 min-w-0">{children}</SidebarInset>
         <Shortcuts />
+        {!DEMO && <InstallApp />}
       </MailProvider>
     </SidebarProvider>
   );

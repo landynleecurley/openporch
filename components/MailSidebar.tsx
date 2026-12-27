@@ -131,7 +131,7 @@ export function MailSidebar({ addresses, counts, logo, children }: { addresses: 
           </SidebarGroup>
         )}
       </SidebarContent>
-      <SidebarFooter className="border-t max-lg:pb-[max(0.5rem,env(safe-area-inset-bottom))]">
+      <SidebarFooter className="border-t max-lg:pb-[max(0.5rem,var(--bar))]">
         <SidebarMenu>
           <SidebarMenuItem>
             <SidebarMenuButton asChild isActive={folder === 'settings'} tooltip="Settings" className="max-lg:h-10">

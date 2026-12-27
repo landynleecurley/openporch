@@ -9,6 +9,7 @@ import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { Switch } from '@/components/ui/switch';
 import type { Prefs } from '@/lib/types';
 import { NOTIFY, wantsNotifications } from './AutoRefresh';
+import { InstallChoice } from './InstallApp';
 import { useMail } from './Mail';
 
 const never = () => () => {};
@@ -24,7 +25,7 @@ function Choice({ name, about, children }: { name: string; about: string; childr
 }
 
 /** Each choice is saved as soon as it's made. */
-export function GeneralSettings() {
+export function GeneralSettings({ installable }: { installable: boolean }) {
   const { prefs, toast } = useMail();
   const save = async (change: Partial<Prefs>) => {
     const result = await savePrefsAction(change).catch(() => ({ error: "That didn't save. Try again." }));
@@ -50,6 +51,7 @@ export function GeneralSettings() {
       {tick('shortcuts', 'Keyboard shortcuts', 'Get through your mail without the mouse. Press ? to see them all.')}
       <Notifications />
       <EmailLinks />
+      {installable && <InstallChoice />}
     </FieldGroup></CardContent></Card>
   );
 }

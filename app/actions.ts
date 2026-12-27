@@ -198,7 +198,7 @@ export async function savePrefsAction(p: Partial<Prefs>): Promise<FormState> {
   if (p.undo !== undefined) next.undo = [0, 5, 10, 20, 30].includes(p.undo) ? p.undo : 10;
   if (p.theme !== undefined) next.theme = p.theme === 'light' || p.theme === 'dark' ? p.theme : 'system';
   if (p.density !== undefined) next.density = p.density === 'compact' ? 'compact' : 'comfortable';
-  for (const key of ['shortcuts', 'pictures', 'tabs'] as const) if (p[key] !== undefined) next[key] = p[key] === true;
+  for (const key of ['shortcuts', 'pictures', 'tabs', 'askedInstall'] as const) if (p[key] !== undefined) next[key] = p[key] === true;
   if (p.signatures !== undefined) {
     const { addresses } = await getSettings();
     const all = Object.entries(p.signatures).filter(([a]) => addresses.includes(a)).map(([a, html]) => [a, cleanHtml(String(html))]);

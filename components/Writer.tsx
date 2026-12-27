@@ -286,7 +286,7 @@ export function Writer({ start, small = false, large = false, onSize, onClose }:
           </ul>
         )}
         {error && <FieldError className="px-4 py-2">{error}</FieldError>}
-        <div className={cn('flex items-center gap-0.5 rounded-b-xl bg-background px-3 pt-1.5 pb-3 max-md:pb-[max(0.75rem,env(safe-area-inset-bottom))]', windowed && 'sticky bottom-0')}>
+        <div className={cn('flex items-center gap-0.5 rounded-b-xl bg-background px-3 pt-1.5 pb-3 max-md:pb-[max(0.75rem,var(--bar))]', windowed && 'sticky bottom-0')}>
           <ButtonGroup className="mr-1.5">
             <Button type="submit" disabled={sending || uploading} title="Send (Ctrl or ⌘ + Enter)"><Send />{sending ? 'Sending…' : 'Send'}</Button>
             <ButtonGroupSeparator />
