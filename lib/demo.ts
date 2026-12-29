@@ -17,6 +17,8 @@ const MOST = 100;
 /** Above this, the biggest mailbox goes too. Neon's free plan stops at 512 MB. */
 const MOST_BYTES = 300_000_000;
 const DAY = 86_400;
+/** How many each new visitor clears, oldest first. Postgres refuses to delete a whole day's worth in one go. */
+const AT_ONCE = 5;
 
 const seconds = (at: number) => Math.floor(at / 1000).toString(16).padStart(8, '0');
 /** Starts with the time, so older ones sort first. */
@@ -78,6 +80,7 @@ async function fill(name: string) {
         ) mailboxes
         WHERE newest >= ${MOST} OR nspname < 'v_${seconds(Date.now() - DAY * 1000)}'
           OR (biggest = 1 AND pg_database_size(current_database()) > ${MOST_BYTES})
+        ORDER BY nspname LIMIT ${AT_ONCE}
       LOOP EXECUTE format('DROP SCHEMA %I CASCADE', gone); END LOOP;
       CREATE SCHEMA ${name};
       SET LOCAL search_path TO ${name};
