@@ -85,6 +85,9 @@ export const SCHEMA = [
   `ALTER TABLE messages ADD COLUMN IF NOT EXISTS undelivered text NOT NULL DEFAULT ''`,
   `ALTER TABLE settings ADD COLUMN IF NOT EXISTS prefs jsonb`,
   `ALTER TABLE settings ADD COLUMN IF NOT EXISTS last_tick timestamptz`,
+  `ALTER TABLE settings ADD COLUMN IF NOT EXISTS photo bytea`,
+  `ALTER TABLE settings ADD COLUMN IF NOT EXISTS photo_type text`,
+  `ALTER TABLE settings ADD COLUMN IF NOT EXISTS photo_version text`,
   // What Settings shows about each device that's signed in.
   `ALTER TABLE sessions ADD COLUMN IF NOT EXISTS device text NOT NULL DEFAULT ''`,
   `ALTER TABLE sessions ADD COLUMN IF NOT EXISTS place text NOT NULL DEFAULT ''`,

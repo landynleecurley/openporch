@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { parseTable, previewKind, shownType } from '../lib/files.ts';
+import { decodeText, parseTable, previewKind, shownType } from '../lib/files.ts';
 
 test('what each file is shown as', () => {
   const cases: [string, string, string][] = [
@@ -27,4 +27,13 @@ test('tables', () => {
   assert.deepEqual(parseTable('a\tb\n1\t2'), [['a', 'b'], ['1', '2']]);
   assert.equal(parseTable('a\n'.repeat(50)).length, 8);
   assert.deepEqual(parseTable(''), []);
+});
+
+test('text from old and new programs', () => {
+  assert.equal(decodeText(new TextEncoder().encode('Café 日本')), 'Café 日本');
+  assert.equal(decodeText(new Uint8Array([0xff, 0xfe, 0x43, 0, 0xe9, 0])), 'Cé');
+  assert.equal(decodeText(new Uint8Array([0xfe, 0xff, 0, 0x43, 0, 0xe9])), 'Cé');
+  assert.equal(decodeText(new Uint8Array([0x43, 0xe9, 0x21])), 'Cé!');
+  // Cut in the middle of a character.
+  assert.equal(decodeText(new TextEncoder().encode('Café').slice(0, -1)), 'Caf');
 });

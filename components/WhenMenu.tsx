@@ -8,10 +8,12 @@ import { FieldError } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Separator } from '@/components/ui/separator';
-import { type Preset, sayWhen, snoozePresets } from '@/lib/when';
+import { type Preset, exactTime, snoozePresets } from '@/lib/when';
+import { useClock } from './Clock';
 
 /** Suggested times, or your own. Lives inside a Popover. */
 export function WhenMenu({ title, presets, onPick }: { title: string; presets: (now: Date) => Preset[]; onPick: (at: number) => void }) {
+  const clock = useClock();
   const [now] = useState(() => new Date());
   const [own, setOwn] = useState(false);
   const [day, setDay] = useState<Date | undefined>(now);
@@ -22,7 +24,7 @@ export function WhenMenu({ title, presets, onPick }: { title: string; presets: (
       <p className="px-2 pt-1 pb-1.5 text-xs font-medium text-muted-foreground">{title}</p>
       {!own && presets(now).map((p) => (
         <Button key={p.name} type="button" variant="ghost" className="justify-between gap-6 px-2 font-normal" onClick={() => onPick(p.at)}>
-          {p.name}<span className="text-xs text-muted-foreground">{sayWhen(p.at)}</span>
+          {p.name}<span className="text-xs text-muted-foreground">{exactTime(p.at, clock)}</span>
         </Button>
       ))}
       {own ? (

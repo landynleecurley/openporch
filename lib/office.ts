@@ -1,17 +1,19 @@
 import { strFromU8, unzipSync, type Unzipped } from 'fflate';
+import { MAX_COLUMNS, MAX_ROWS, type Sheet, columnWidths } from './files.ts';
 
 /*
- * Turns office files into plain HTML for a preview. Runs in a Web Worker in
- * the reader's own browser, so attachments never go to an outside service and
- * a file built to hang the reader can be stopped.
+ * Turns office files into plain HTML, and spreadsheets into rows. Runs in a
+ * Web Worker in the reader's own browser, so attachments never go to an
+ * outside service and a file built to hang the reader can be stopped.
  */
 
 const MAX_UNZIPPED = 150_000_000;
-const MAX_ROWS = 100;
-const MAX_COLUMNS = 26;
-const MAX_SHEETS = 8;
+const MAX_CELLS = 500_000;
+const MAX_SHEETS = 50;
 const MAX_SLIDES = 60;
 const MAX_TEXT = 100_000;
+
+export type Office = { html: string } | { sheets: Sheet[] };
 
 /** Shown to the reader as is. */
 export class PreviewError extends Error {}
@@ -38,10 +40,11 @@ const paragraphs = (text: string) => {
   return lines.map((l) => `<p>${escapeHtml(l)}</p>`).join('');
 };
 
-export async function officeToHtml(bytes: Uint8Array): Promise<string> {
-  if (bytes[0] === 0x50 && bytes[1] === 0x4b) return zipToHtml(bytes);
-  if (bytes[0] === 0xd0 && bytes[1] === 0xcf) return oldOfficeToHtml(bytes);
-  if (strFromU8(bytes.subarray(0, 5), true) === '{\\rtf') return paragraphs(rtfText(strFromU8(bytes, true)));
+export async function readOffice(bytes: Uint8Array): Promise<Office> {
+  const read = bytes[0] === 0x50 && bytes[1] === 0x4b ? await readZipped(bytes)
+    : bytes[0] === 0xd0 && bytes[1] === 0xcf ? await readOld(bytes)
+    : strFromU8(bytes.subarray(0, 5), true) === '{\\rtf' ? paragraphs(rtfText(strFromU8(bytes, true))) : null;
+  if (read) return typeof read === 'string' ? { html: read } : { sheets: read };
   throw new PreviewError("This file can't be previewed");
 }
 
@@ -64,16 +67,16 @@ function readZip(bytes: Uint8Array): { entries: Entry[]; take: (want: (name: str
   return { entries, take: (want) => unzipSync(bytes, { filter: (f) => want(f.name) }) };
 }
 
-async function zipToHtml(bytes: Uint8Array): Promise<string> {
+async function readZipped(bytes: Uint8Array): Promise<string | Sheet[]> {
   const { entries, take } = readZip(bytes);
   const has = (name: string) => entries.some((e) => e.name === name);
 
   if (has('word/document.xml')) return docxToHtml(bytes);
-  if (entries.some((e) => /^xl\/workbook\./.test(e.name))) return sheetsToHtml(bytes);
+  if (entries.some((e) => /^xl\/workbook\./.test(e.name))) return readSheets(bytes);
   if (has('ppt/presentation.xml')) return pptxToHtml(take((n) => /^ppt\/(presentation\.xml|_rels\/|slides\/|media\/)/.test(n)));
   if (has('mimetype') && has('content.xml')) {
     const files = take((n) => n === 'mimetype' || n === 'content.xml');
-    if (strFromU8(files.mimetype).includes('spreadsheet')) return sheetsToHtml(bytes);
+    if (strFromU8(files.mimetype).includes('spreadsheet')) return readSheets(bytes);
     return openDocumentToHtml(strFromU8(files['content.xml']));
   }
   // Pages, Numbers and Keynote keep a picture of the first page.
@@ -189,29 +192,33 @@ function openDocumentToHtml(xml: string): string {
 
 /* ── Spreadsheets, old and new ── */
 
-async function sheetsToHtml(bytes: Uint8Array): Promise<string> {
+async function readSheets(bytes: Uint8Array): Promise<Sheet[]> {
   const XLSX = await import('xlsx');
-  const book = XLSX.read(bytes, { type: 'array', dense: true, sheetRows: MAX_ROWS + 1, cellFormula: false, cellHTML: false });
+  const book = XLSX.read(bytes, { type: 'array', dense: true, sheetRows: MAX_ROWS + 1, cellFormula: false, cellHTML: false, cellStyles: true });
   const visible = book.SheetNames.filter((_, i) => !book.Workbook?.Sheets?.[i]?.Hidden);
-  const html = visible.slice(0, MAX_SHEETS).map((name) => {
+  return visible.slice(0, MAX_SHEETS).map((name) => {
     const sheet = book.Sheets[name];
-    const rows = XLSX.utils.sheet_to_json<string[]>(sheet, { header: 1, raw: false, defval: '', blankrows: false });
-    const width = Math.min(Math.max(0, ...rows.map((r) => r.length)), MAX_COLUMNS);
-    const body = rows.slice(0, MAX_ROWS).map((r) =>
-      `<tr>${Array.from({ length: width }, (_, i) => {
-        const cell = String(r[i] ?? '');
-        return `<td${/^[-+(]?[$€£¥]?\s?-?[\d.,\s]+[%)]?$/.test(cell) ? ' class="n"' : ''}>${escapeHtml(cell.slice(0, 500))}</td>`;
-      }).join('')}</tr>`);
-    const heading = visible.length > 1 ? `<h2>${escapeHtml(name)}</h2>` : '';
-    if (body.length === 0) return `${heading}<p class="more">This sheet is empty</p>`;
-    return `${heading}<table class="grid">${body.join('')}</table>${rows.length > MAX_ROWS ? '<p class="more">Download the file to see the rest</p>' : ''}`;
+    const { r, c } = XLSX.utils.decode_range(sheet['!fullref'] ?? sheet['!ref'] ?? 'A1').e;
+    const cols = Math.min(c + 1, MAX_COLUMNS);
+    const max = Math.min(r + 1, MAX_ROWS, Math.floor(MAX_CELLS / cols));
+    // From A1, so rows and columns have the numbers they have in Excel.
+    const rows = XLSX.utils.sheet_to_json<string[]>(sheet, {
+      header: 1, raw: false, defval: '', blankrows: true, range: { s: { r: 0, c: 0 }, e: { r: max - 1, c: cols - 1 } },
+    });
+    while (rows.length > 0 && rows.at(-1)!.every((cell) => !cell)) rows.pop();
+    return {
+      name,
+      rows,
+      widths: columnWidths(rows).map((w, i) => sheet['!cols']?.[i]?.wpx || w),
+      merges: (sheet['!merges'] ?? []).map(({ s, e }) => ({ row: s.r, col: s.c, rows: e.r - s.r + 1, cols: e.c - s.c + 1 })),
+      cut: r + 1 > max || c + 1 > cols,
+    };
   });
-  return html.join('') + more(visible.length - MAX_SHEETS, 'sheet');
 }
 
 /* ── Office 97 to 2003, and Outlook messages ── */
 
-async function oldOfficeToHtml(bytes: Uint8Array): Promise<string> {
+async function readOld(bytes: Uint8Array): Promise<string | Sheet[]> {
   const { CFB } = await import('xlsx');
   const file = CFB.read(bytes, { type: 'array' });
   const stream = (name: string): Uint8Array | null => {
@@ -219,7 +226,7 @@ async function oldOfficeToHtml(bytes: Uint8Array): Promise<string> {
     return found?.content ? Uint8Array.from(found.content as ArrayLike<number>) : null;
   };
   if (stream('EncryptedPackage')) throw new PreviewError('This file needs a password');
-  if (stream('Workbook') ?? stream('Book')) return sheetsToHtml(bytes);
+  if (stream('Workbook') ?? stream('Book')) return readSheets(bytes);
 
   const word = stream('WordDocument');
   if (word) return paragraphs(docText(word, stream));

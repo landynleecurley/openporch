@@ -7,3 +7,5 @@ node_modules
 next-env.d.ts
 .DS_Store
 .vercel
+# Copied from node_modules by scripts/pdf-files.mts
+/public/pdf

@@ -4,6 +4,7 @@ import { useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { placeLink } from '@/lib/links';
 import type { ThreadRow } from '@/lib/types';
+import { saveZone } from './Clock';
 
 const EVERY = 5_000;
 /** Notifications are a choice for this browser, so it's kept in it. */
@@ -29,8 +30,7 @@ export function AutoRefresh({ newest, live }: Props) {
   const seen = useRef<number | null>(null);
 
   useEffect(() => {
-    // Search needs to know when your day starts.
-    document.cookie = `tz=${encodeURIComponent(Intl.DateTimeFormat().resolvedOptions().timeZone)}; path=/; max-age=31536000; samesite=lax`;
+    saveZone();
     let last = Date.now();
     let used = last;
     let asked = 0;

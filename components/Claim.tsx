@@ -6,6 +6,8 @@ import { Button } from '@/components/ui/button';
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel, FieldTitle } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import type { Code } from '@/lib/auth';
+import { CodeInput } from './CodeInput';
+import { PasswordInput } from './PasswordInput';
 import { Scan } from './Scan';
 
 /** Makes a new copy yours: the key only you know, then a password and an authenticator app. */
@@ -47,7 +49,7 @@ function Password({ settingsKey, code }: { settingsKey: string; code: Code }) {
       <FieldGroup>
         <Field>
           <FieldLabel htmlFor="password">Choose a password</FieldLabel>
-          <Input id="password" type="password" name="password" autoComplete="new-password" minLength={8} maxLength={500} required autoFocus
+          <PasswordInput id="password" name="password" autoComplete="new-password" minLength={8} autoFocus
             value={password} onChange={(e) => setPassword(e.target.value)} />
           <FieldDescription>At least 8 characters. Your mailbox can reset your other accounts, so use one you don&apos;t use anywhere else.</FieldDescription>
         </Field>
@@ -57,7 +59,7 @@ function Password({ settingsKey, code }: { settingsKey: string; code: Code }) {
         </Field>
         <Field>
           <FieldLabel htmlFor="code">The 6 digits it shows</FieldLabel>
-          <Input id="code" name="code" inputMode="numeric" autoComplete="one-time-code" maxLength={7} required className="max-w-40" />
+          <CodeInput id="code" name="code" />
           <FieldDescription>You&apos;ll need your password and a new code each time you sign in.</FieldDescription>
         </Field>
         {state?.error && !pending && <FieldError>{state.error}</FieldError>}

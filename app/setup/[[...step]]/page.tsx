@@ -3,12 +3,14 @@ import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
 import { ArrowLeft, Check } from 'lucide-react';
 import { Claim } from '@/components/Claim';
+import { ClockProvider } from '@/components/Clock';
 import { CopyBox, Do, Go, Status, Todo } from '@/components/Guide';
 import { Logo } from '@/components/Logo';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { getOwner, isSignedIn, settingsKey } from '@/lib/auth';
 import { APP_NAME } from '@/lib/brand';
+import { getClock } from '@/lib/clock';
 import { DEMO } from '@/lib/config';
 import { newSettingsKey } from '@/lib/credentials';
 import { hasDatabase } from '@/lib/db';
@@ -74,7 +76,7 @@ export default async function SetupPage({ params, searchParams }: Props) {
         {domain && <Button asChild variant="ghost" className="mt-auto justify-start text-muted-foreground max-lg:hidden"><Link href="/mail"><ArrowLeft />{leave}</Link></Button>}
       </aside>
       <main className="mx-auto w-full max-w-2xl px-5 pt-8 pb-16 sm:px-8 lg:pt-16 lg:pb-24">
-        <Screen {...progress} domain={domain ?? ''} link={link} />
+        <ClockProvider first={await getClock()}><Screen {...progress} domain={domain ?? ''} link={link} /></ClockProvider>
         {step !== 'addresses' && (
           <div className="mt-12 flex items-center justify-between gap-3 border-t pt-6 max-sm:*:h-11">
             <Button asChild variant="ghost"><Link href={link(STEPS[at - 1].slug)} prefetch={false}>Back</Link></Button>

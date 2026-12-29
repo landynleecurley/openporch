@@ -5,17 +5,15 @@ import { saveProfileAction } from '@/app/actions';
 import { Field, FieldDescription, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { useAddresses } from '../AddressField';
-import { LogoField, type LogoChoice } from '../LogoField';
 import { Section } from '../Section';
 import { Fresh, SaveBar, useSave } from './Save';
 
-type Props = { name: string; addresses: string[]; logo: string | null };
+type Props = { name: string; addresses: string[] };
 
 export const Profile = (props: Props) => <Fresh>{(again) => <Form {...props} onDiscard={again} />}</Fresh>;
 
-function Form({ name: saved, addresses, logo, onDiscard }: Props & { onDiscard: () => void }) {
+function Form({ name: saved, addresses, onDiscard }: Props & { onDiscard: () => void }) {
   const [name, setName] = useState(saved);
-  const [picture, setPicture] = useState<LogoChoice>(undefined);
   const { save, pending, error, setError } = useSave();
   const { take, field, changed } = useAddresses(addresses, setError, true);
 
@@ -27,8 +25,7 @@ function Form({ name: saved, addresses, logo, onDiscard }: Props & { onDiscard: 
       const data = new FormData();
       data.set('name', name);
       data.set('addresses', all.join(','));
-      if (picture !== undefined) data.set('logo', picture ?? 'remove');
-      save(() => saveProfileAction(data), { then: () => setPicture(undefined) });
+      save(() => saveProfileAction(data));
     }}>
       <Section id="name" title="Your name">
         <Field>
@@ -38,10 +35,7 @@ function Form({ name: saved, addresses, logo, onDiscard }: Props & { onDiscard: 
         </Field>
       </Section>
       <Section id="addresses" title="Addresses">{field}</Section>
-      <Section id="logo" title="Logo" about="It replaces the OpenPorch logo at the top of your mail and on the sign-in page.">
-        <LogoField saved={logo} choice={picture} onChoose={setPicture} />
-      </Section>
-      <SaveBar dirty={name !== saved || changed || picture !== undefined} pending={pending} error={error} onDiscard={onDiscard} />
+      <SaveBar dirty={name !== saved || changed} pending={pending} error={error} onDiscard={onDiscard} />
     </form>
   );
 }

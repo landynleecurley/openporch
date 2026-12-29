@@ -11,5 +11,5 @@ export async function GET() {
   (await cookies()).set(VISITOR, newVisitor(), {
     httpOnly: true, sameSite: 'lax', secure: process.env.NODE_ENV === 'production', path: '/',
   });
-  redirect('/mail');
+  redirect('/mail/inbox');
 }

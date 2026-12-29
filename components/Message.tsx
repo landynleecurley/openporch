@@ -12,7 +12,7 @@ import { oneLine, shortAddress, splitQuoted, unsubscribeWay } from '@/lib/text';
 import type { MessageRow } from '@/lib/types';
 import { Attachments } from './Attachments';
 import { CopyButton } from './CopyButton';
-import { Face } from './Face';
+import { Face, YourFace } from './Face';
 import { useMail } from './Mail';
 import { MessageBody } from './MessageBody';
 import { SaveLink } from './SaveLink';
@@ -50,7 +50,7 @@ export function Message({ message: m, folded, all, foldable, names, spam, onRepl
   const name = m.outgoing ? 'You' : m.fromName || m.fromAddr;
   // Pictures inside the email are already there to see.
   const files = m.attachments.filter((f) => !(f.saved && f.contentId && m.html?.includes(`cid:${f.contentId}`)));
-  const face = <Face name={m.fromName} address={m.fromAddr} you={m.outgoing} suspicious={m.suspicious} />;
+  const face = m.outgoing ? <YourFace /> : <Face name={m.fromName} address={m.fromAddr} suspicious={m.suspicious} />;
 
   const unsubscribe = async () => {
     if (way?.way !== 'page' && !(await mail.confirm({ title: 'Stop getting mail from this list?', text: `${name} will be asked to take you off it.`, yes: 'Unsubscribe' }))) return;

@@ -9,7 +9,7 @@ import { Toaster } from '@/components/ui/sonner';
 import { placeLink, readPlace } from '@/lib/links';
 import type { Change } from '@/lib/mailbox';
 import type { Draft, Label, Prefs, Template } from '@/lib/types';
-import { sayWhen } from '@/lib/when';
+import { longTime, myClock } from '@/lib/when';
 import { type Question, useQuestion } from './useQuestion';
 import { Writer } from './Writer';
 
@@ -19,7 +19,9 @@ import { Writer } from './Writer';
 export type Start = Omit<Draft, 'state' | 'sendAt' | 'at'>;
 
 type Toast = { text: string; bad?: boolean; action?: { name: string; run: () => void }; seconds?: number };
-type Data = { addresses: string[]; labels: Label[]; templates: Template[]; prefs: Prefs };
+type Data = {
+  /** What people you email see, and your photo's address if you added one. */
+  name: string; photo: string | null; addresses: string[]; labels: Label[]; templates: Template[]; prefs: Prefs };
 type Mail = Data & {
   toast: (t: Toast) => void;
   /** Asks before doing something. True for yes. */
@@ -122,7 +124,7 @@ export function MailProvider({ children, ...data }: Data & { children: React.Rea
           router.push(next ?? back);
         }
         const [one, many] = SAID[change];
-        const until_ = change === 'snooze' && until ? ` until ${sayWhen(until)}.` : '';
+        const until_ = change === 'snooze' && until ? ` until ${longTime(until, myClock())}.` : '';
         const isStar = change === 'star' || change === 'unstar';
         if (n === 0) toast({ text: 'Nothing to change.' });
         else if (n > 1 || !isStar) {
@@ -172,7 +174,7 @@ export function MailProvider({ children, ...data }: Data & { children: React.Rea
         else toast({ text: 'Too late: it has already gone.', bad: true });
       }, failed) };
     let stopped = false;
-    if (at) return toast({ text: `Scheduled for ${sayWhen(at)}.`, action: undo });
+    if (at) return toast({ text: `Scheduled for ${longTime(at, myClock())}.`, action: undo });
     toast({ text: wait > 0 ? 'Sent.' : 'Sending…', action: wait > 0 ? undo : undefined, seconds: wait + 20 });
     const check = async (tries: number) => {
       if (stopped) return;

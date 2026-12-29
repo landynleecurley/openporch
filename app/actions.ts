@@ -7,6 +7,7 @@ import { clickUnsubscribe } from '@/lib/automatic';
 import { query } from '@/lib/db';
 import { readCloudflare, readYou } from '@/lib/forms';
 import { cleanHtml, textToHtml, writtenText } from '@/lib/html';
+import { mailPath } from '@/lib/links';
 import {
   type Change, type ListQuery, changeThreads, deleteThreads, getMessage, isChange, isId, listIds, restoreThreads, runFilterOnAll,
 } from '@/lib/mailbox';
@@ -14,9 +15,10 @@ import {
   allowSender, blockSender, deleteFilter, deleteLabel, deleteTemplate, getLabels, labelThreads, saveFilter, saveLabel, saveTemplate,
 } from '@/lib/rules';
 import { send } from '@/lib/send';
-import { getSettings, newInboundKey, saveLogo, savePrefs, saveSettings } from '@/lib/settings';
-import { EMAIL_RE, MAX_LOGO_BYTES, clean, logoType, oneLine, parseMailto, parseRecipients, readSender, unsubscribeWay } from '@/lib/text';
+import { getSettings, newInboundKey, savePicture, savePrefs, saveSettings } from '@/lib/settings';
+import { EMAIL_RE, MAX_PICTURE_BYTES, clean, pictureType, oneLine, parseMailto, parseRecipients, readSender, unsubscribeWay } from '@/lib/text';
 import { COLORS, type Color, type FilterActions, type Prefs, type ThreadState } from '@/lib/types';
+import { knownZone } from '@/lib/when';
 
 export type FormState = { error: string } | null;
 export async function signInAction(_: FormState, form: FormData): Promise<FormState> {
@@ -25,7 +27,7 @@ export async function signInAction(_: FormState, form: FormData): Promise<FormSt
     String(form.get('code') ?? '').slice(0, 20),
   );
   if (error) return { error };
-  redirect('/mail');
+  redirect(mailPath(form.get('to')));
 }
 
 export async function signOutAction() {
@@ -37,19 +39,24 @@ export async function saveProfileAction(form: FormData): Promise<FormState> {
   await requireUser();
   const you = readYou(form);
   if ('error' in you) return you;
-  // A picture replaces the logo, "remove" clears it, and nothing leaves it alone.
-  const logo = form.get('logo');
-  let picture: { data: Uint8Array; type: string } | null = null;
-  if (logo instanceof File) {
-    if (logo.size > MAX_LOGO_BYTES) return { error: 'Logos can be up to 500 KB.' };
-    const data = new Uint8Array(await logo.arrayBuffer());
-    const type = logoType(data);
-    if (!type) return { error: 'The logo has to be a PNG, JPG, WebP or SVG picture.' };
-    picture = { data, type };
-  }
   const { accountId } = await getSettings();
   await saveSettings({ ...you, accountId });
-  if (picture || logo === 'remove') await saveLogo(picture);
+  revalidatePath('/', 'layout');
+  return null;
+}
+
+/** Changes your logo or photo, or takes it away. */
+export async function savePictureAction(which: 'logo' | 'photo', file: File | null): Promise<FormState> {
+  await requireUser();
+  if (which !== 'logo' && which !== 'photo') return { error: 'There is no such picture.' };
+  if (file === null) await savePicture(which, null);
+  else {
+    if (!(file instanceof File) || file.size > MAX_PICTURE_BYTES) return { error: 'Pictures can be up to 500 KB.' };
+    const data = new Uint8Array(await file.arrayBuffer());
+    const type = pictureType(data);
+    if (!type || (which === 'photo' && type === 'image/svg+xml')) return { error: 'That has to be a PNG, JPG or WebP picture.' };
+    await savePicture(which, { data, type });
+  }
   revalidatePath('/', 'layout');
   return null;
 }
@@ -83,17 +90,8 @@ async function idsOf(target: Target): Promise<string[]> {
     view, label, tab: tab === 'main' || tab === 'lists' ? tab : undefined,
     address: address ? String(address).slice(0, 320) : undefined,
     search: search ? String(search).slice(0, 500) : undefined,
-    timeZone: safeZone(timeZone),
+    timeZone: knownZone(timeZone),
   });
-}
-
-/** Postgres refuses a time zone it doesn't know. */
-function safeZone(zone: unknown): string {
-  try {
-    return new Intl.DateTimeFormat('en', { timeZone: String(zone) }).resolvedOptions().timeZone;
-  } catch {
-    return 'UTC';
-  }
 }
 
 /** `before` is how they were, for Undo. It's empty when there are too many to put back. */

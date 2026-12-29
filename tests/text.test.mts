@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { checkPassword, checkTotp, hashPassword, newTotpSecret, totp } from '../lib/credentials.ts';
-import { deviceName, failedChecks, findLinks, htmlToText, initials, isAutomatic, logoType, messageIds, parseMailto, parseRecipients, readSender, replySubject, shortAddress, splitQuoted, unsubscribeWay } from '../lib/text.ts';
+import { deviceName, failedChecks, findLinks, htmlToText, initials, isAutomatic, pictureType, messageIds, parseMailto, parseRecipients, readSender, replySubject, shortAddress, splitQuoted, unsubscribeWay } from '../lib/text.ts';
 
 test('addresses are shortened unless two domains share the name', () => {
   const all = ['hello@one.com', 'hello@two.com', 'sales@one.com'];
@@ -12,14 +12,14 @@ test('addresses are shortened unless two domains share the name', () => {
 
 test('logos are recognized by their contents', () => {
   const text = (s: string) => new TextEncoder().encode(s);
-  assert.equal(logoType(Uint8Array.of(0x89, 0x50, 0x4e, 0x47, 13, 10, 26, 10, 0)), 'image/png');
-  assert.equal(logoType(Uint8Array.of(0xff, 0xd8, 0xff, 0xe0)), 'image/jpeg');
-  assert.equal(logoType(text('RIFF\u0001\u0002\u0003\u0004WEBPVP8 ')), 'image/webp');
-  assert.equal(logoType(text('<svg xmlns="http://www.w3.org/2000/svg"/>')), 'image/svg+xml');
-  assert.equal(logoType(text('\ufeff<?xml version="1.0"?>\n<!-- made by hand -->\n<svg viewBox="0 0 1 1"/>')), 'image/svg+xml');
-  assert.equal(logoType(text('<html><svg></svg></html>')), null);
-  assert.equal(logoType(text('GIF89a')), null);
-  assert.equal(logoType(new Uint8Array()), null);
+  assert.equal(pictureType(Uint8Array.of(0x89, 0x50, 0x4e, 0x47, 13, 10, 26, 10, 0)), 'image/png');
+  assert.equal(pictureType(Uint8Array.of(0xff, 0xd8, 0xff, 0xe0)), 'image/jpeg');
+  assert.equal(pictureType(text('RIFF\u0001\u0002\u0003\u0004WEBPVP8 ')), 'image/webp');
+  assert.equal(pictureType(text('<svg xmlns="http://www.w3.org/2000/svg"/>')), 'image/svg+xml');
+  assert.equal(pictureType(text('\ufeff<?xml version="1.0"?>\n<!-- made by hand -->\n<svg viewBox="0 0 1 1"/>')), 'image/svg+xml');
+  assert.equal(pictureType(text('<html><svg></svg></html>')), null);
+  assert.equal(pictureType(text('GIF89a')), null);
+  assert.equal(pictureType(new Uint8Array()), null);
 });
 
 test('password hashes match only their password', () => {

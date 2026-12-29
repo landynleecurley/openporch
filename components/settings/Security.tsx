@@ -2,31 +2,30 @@
 
 import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
-import { Eye, EyeOff, Monitor, Smartphone } from 'lucide-react';
+import { Monitor, Smartphone } from 'lucide-react';
 import type { FormState } from '@/app/actions';
 import { changeCodeAction, changePasswordAction, endSessionsAction, newCodeAction } from '@/app/mail/settings/actions';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field';
-import { Input } from '@/components/ui/input';
-import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from '@/components/ui/input-group';
 import type { Code, Device } from '@/lib/auth';
+import { CodeInput } from '../CodeInput';
 import { useMail } from '../Mail';
+import { PasswordInput } from '../PasswordInput';
 import { Scan } from '../Scan';
 import { OWNED, Section } from '../Section';
 import { Time } from '../Time';
 import { useSave } from './Save';
 
 const BOX = 'max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-lg';
-const digits = { inputMode: 'numeric', autoComplete: 'one-time-code', maxLength: 7, required: true, className: 'max-w-40' } as const;
 
 /** What you signed in with, once more, so nobody can change it on a device you left open. */
 function Known({ code }: { code: string }) {
   return (
     <>
-      <Field><FieldLabel htmlFor="now-password">Your password now</FieldLabel><Input id="now-password" name="password" type="password" autoComplete="current-password" maxLength={500} required /></Field>
-      <Field><FieldLabel htmlFor="now-code">{code}</FieldLabel><Input id="now-code" name="code" {...digits} /></Field>
+      <Field><FieldLabel htmlFor="now-password">Your password now</FieldLabel><PasswordInput id="now-password" name="password" autoComplete="current-password" /></Field>
+      <Field><FieldLabel htmlFor="now-code">{code}</FieldLabel><CodeInput id="now-code" name="code" /></Field>
     </>
   );
 }
@@ -50,9 +49,8 @@ function Form({ action, done, yes, onDone, children }: { action: (form: FormData
 
 export function ChangePassword() {
   const [open, setOpen] = useState(false);
-  const [shown, setShown] = useState(false);
   return (
-    <Dialog open={open} onOpenChange={(to) => { setOpen(to); setShown(false); }}>
+    <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild><Button type="button" variant="outline" size="sm" className="max-md:h-10">Change</Button></DialogTrigger>
       <DialogContent className={BOX}>
         <DialogHeader><DialogTitle>Change your password</DialogTitle><DialogDescription>You stay signed in here. Every other device has to sign in again.</DialogDescription></DialogHeader>
@@ -60,10 +58,7 @@ export function ChangePassword() {
           <Known code="Code from your authenticator app" />
           <Field>
             <FieldLabel htmlFor="new-password">New password</FieldLabel>
-            <InputGroup>
-              <InputGroupInput id="new-password" name="new-password" type={shown ? 'text' : 'password'} autoComplete="new-password" minLength={8} maxLength={500} required />
-              <InputGroupAddon align="inline-end"><InputGroupButton size="icon-xs" aria-label={shown ? 'Hide the new password' : 'Show the new password'} onClick={() => setShown(!shown)}>{shown ? <EyeOff /> : <Eye />}</InputGroupButton></InputGroupAddon>
-            </InputGroup>
+            <PasswordInput id="new-password" name="new-password" autoComplete="new-password" minLength={8} what="new password" />
             <FieldDescription>At least 8 characters. Use one you don&apos;t use anywhere else.</FieldDescription>
           </Field>
         </Form>
@@ -88,7 +83,7 @@ export function ChangeCode() {
             <Form action={changeCodeAction} yes="Move" done="Your new authenticator app is set. Other devices are signed out." onDone={() => setCode(null)}>
               <input type="hidden" name="secret" value={code.secret} />
               <Scan code={code} />
-              <Field><FieldLabel htmlFor="new-code">Code from the new app</FieldLabel><Input id="new-code" name="new-code" {...digits} /></Field>
+              <Field><FieldLabel htmlFor="new-code">Code from the new app</FieldLabel><CodeInput id="new-code" name="new-code" /></Field>
               <Known code="Code from the old app" />
             </Form>
           )}

@@ -27,7 +27,7 @@ A full mail app, with keyboard shortcuts for most of it (press `?`).
 - **Finding:** search words, such as `from:ann has:attachment before:2026/01/31`, or a form that writes them for you. Filters use the same words to label, archive, star or delete new mail.
 - **Writing:** formatting, pictures, attachments, drafts that save themselves, signatures, templates, undo send, scheduled send and vacation replies.
 - **Several addresses:** see them together, or one at a time. `/mail/inbox` is everything, and `/mail/u/0/inbox` is your first address.
-- **Settings with a search:** change your password or authenticator app, see and sign out devices, edit filters and templates, block a sender or a whole domain, check that each domain is set up right, and download all your mail as one `.mbox` file.
+- **Settings with a search:** add your logo and photo, change your password or authenticator app, see and sign out devices, edit filters and templates, block a sender or a whole domain, check that each domain is set up right, and download all your mail as one `.mbox` file.
 - **On any screen:** light and dark, phone to desktop. You can add it to your phone's home screen, and it can open email links from other sites.
 
 Not included: video calls, chat, file storage, AI writing, spam detection that learns, confidential mode, and working offline.
@@ -42,7 +42,15 @@ Not included: video calls, chat, file storage, AI writing, spam detection that l
 
 ## Attachments
 
-Pictures, PDFs, video, audio, spreadsheets, text and office files show a preview in the conversation. Word, Excel, PowerPoint, OpenDocument, RTF, Outlook and zip files are converted in your own browser, so they never go to an outside viewer. Those previews show the content, not the exact layout.
+Every file shows a small preview in the conversation. Click it to open it in the full window, where you can zoom, print, download it and step through the other files.
+
+- **PDFs:** every page, with search, links and files that need a password.
+- **Word and PowerPoint:** real pages and slides, close to how Office shows them.
+- **Excel, OpenDocument spreadsheets and CSV:** every sheet, up to 20,000 rows each.
+- **Pictures, video, audio and text:** as they are.
+- **Older Word files, OpenDocument text, RTF, Outlook messages and zip files:** what's in them, without the exact layout.
+
+Everything opens in your own browser, so files never go to an outside viewer. A file can't run anything or load anything from the internet.
 
 ## Set it up
 
@@ -68,7 +76,19 @@ Any host that runs Next.js works, with a [Neon](https://neon.com) database. Set 
 
 On your own computer you only need `SETTINGS_KEY` in `.env.local`. The mail is then kept in the `.data` folder. Cloudflare can't deliver to a copy that only runs there, so do the receiving steps on the one that's online.
 
-You can also choose the password in a terminal. `npm run password` prints a password hash, an authenticator key and a settings key to add to your host. If the folder is linked to a Vercel project, `npm run password -- --vercel` saves them there for you. **This is also the way back in if you forget your password**, because these values win over what the guide saved.
+You can also choose the password in a terminal. `npm run password` prints a password hash, an authenticator key and a settings key to add to your host. If the folder is linked to a Vercel project, `npm run password -- --vercel` saves them there for you.
+
+### If you can't sign in
+
+If only the code isn't accepted, wait for the next one and check that your phone sets its clock by itself.
+
+If you lost your password or your authenticator app, make new ones. Your mail stays as it is, and only someone who can deploy your copy can do this.
+
+1. Get your copy's code on your computer: `git clone` the repo that the deploy button made, open its folder and run `npm install`.
+2. On Vercel, run `npx vercel link` and choose the project. Then run `npm run password -- --vercel`. It asks for a new password and shows a new code to scan. On another host, run `npm run password` and set the values it prints there.
+3. Deploy again.
+
+What you set this way wins over what the guide saved.
 
 ### What's kept secret
 

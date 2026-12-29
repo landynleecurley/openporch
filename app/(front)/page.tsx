@@ -22,6 +22,6 @@ export const dynamic = 'force-dynamic';
 /** Visitors get the landing page when there is a demo to send them to. A private copy goes straight to the mail. */
 export default async function Home() {
   const demo = process.env.DEMO_URL;
-  if (DEMO || !demo || (await isSignedIn())) redirect('/mail');
+  if (DEMO || !demo || (await isSignedIn())) redirect('/mail/inbox');
   return <Landing demo={demo} />;
 }

@@ -1,30 +1,56 @@
 'use client';
 
-import { useActionState } from 'react';
-import { signInAction } from '@/app/actions';
+import { useActionState, useEffect, useRef, useState } from 'react';
+import { CircleAlert, LoaderCircle } from 'lucide-react';
+import { type FormState, signInAction } from '@/app/actions';
+import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
-import { Field, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field';
-import { Input } from '@/components/ui/input';
+import { Field, FieldGroup, FieldLabel } from '@/components/ui/field';
+import { pageBefore } from '@/lib/links';
+import { saveZone } from './Clock';
+import { CodeInput } from './CodeInput';
+import { PasswordInput } from './PasswordInput';
 // Android may offer to install the app while you're still here.
 import './install';
 
 export function LoginForm({ askCode }: { askCode: boolean }) {
-  const [state, action, pending] = useActionState(signInAction, null);
+  const form = useRef<HTMLFormElement>(null);
+  const passwordBox = useRef<HTMLInputElement>(null);
+  const busy = useRef(false);
+  const [password, setPassword] = useState('');
+  const [code, setCode] = useState('');
+  const [state, action, pending] = useActionState(async (before: FormState, data: FormData) => {
+    data.set('to', pageBefore(location.search));
+    const result = await signInAction(before, data).finally(() => { busy.current = false; });
+    // The password may be right, so it stays. A code only works for a moment.
+    setCode('');
+    passwordBox.current?.select();
+    return result;
+  }, null);
+  const wrong = !!state?.error && !pending;
+
+  // So the first times you see are already yours.
+  useEffect(saveZone, []);
+
   return (
-    <form action={action}>
+    <form ref={form} action={action} onSubmit={(e) => {
+      // The last digit and the Enter key both send it.
+      if (busy.current) e.preventDefault();
+      busy.current = true;
+    }}>
       <FieldGroup className="gap-5">
-        <Field>
+        {wrong && <Alert variant="destructive" className="border-destructive/30 bg-destructive/5"><CircleAlert /><AlertDescription>{state.error}</AlertDescription></Alert>}
+        <Field data-invalid={wrong || undefined}>
           <FieldLabel htmlFor="password">Password</FieldLabel>
-          <Input id="password" type="password" name="password" autoComplete="current-password" required autoFocus />
+          <PasswordInput ref={passwordBox} id="password" name="password" autoComplete="current-password" autoFocus aria-invalid={wrong || undefined} className="h-11" value={password} onChange={(e) => setPassword(e.target.value)} />
         </Field>
         {askCode && (
-          <Field>
+          <Field data-invalid={wrong || undefined}>
             <FieldLabel htmlFor="code">Code from your authenticator app</FieldLabel>
-            <Input id="code" name="code" inputMode="numeric" autoComplete="one-time-code" maxLength={7} required />
+            <CodeInput id="code" name="code" className="max-w-none" invalid={wrong} value={code} onChange={setCode} onComplete={() => form.current?.requestSubmit()} />
           </Field>
         )}
-        {state?.error && <FieldError>{state.error}</FieldError>}
-        <Button type="submit" disabled={pending}>{pending ? 'Signing in…' : 'Sign in'}</Button>
+        <Button type="submit" size="lg" className="h-11" disabled={pending}>{pending && <LoaderCircle className="animate-spin" />}{pending ? 'Signing in…' : 'Sign in'}</Button>
       </FieldGroup>
     </form>
   );

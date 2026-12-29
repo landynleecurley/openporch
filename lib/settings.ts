@@ -25,6 +25,8 @@ export type Settings = {
   inboundHash: string | null;
   /** Where your own logo is, if you added one. */
   logo: string | null;
+  /** Where your photo is, if you added one. */
+  photo: string | null;
   prefs: Prefs;
   /** When Cloudflare's timer last called, which is what sends scheduled mail while the app is closed. */
   lastTick: number | null;
@@ -32,7 +34,7 @@ export type Settings = {
 
 type Row = {
   name: string | null; addresses: string | null; account_id: string | null;
-  token: string | null; inbound_hash: string | null; logo_version: string | null;
+  token: string | null; inbound_hash: string | null; logo_version: string | null; photo_version: string | null;
   prefs: Partial<Prefs> | null; tick: number | null;
 };
 
@@ -46,7 +48,7 @@ const SAMPLE = { name: 'Sam Rivera', addresses: 'sales@example.com,contact@examp
 /** Asked for many times per page, looked up once. */
 export const getSettings = cache(async (): Promise<Settings> => {
   const [row] = await query<Row>(
-    `SELECT name, addresses, account_id, token, inbound_hash, logo_version, prefs,
+    `SELECT name, addresses, account_id, token, inbound_hash, logo_version, photo_version, prefs,
             (extract(epoch FROM last_tick) * 1000)::float8 AS tick FROM settings`,
   );
   const env: Record<string, string | undefined> = DEMO ? {} : process.env;
@@ -61,6 +63,7 @@ export const getSettings = cache(async (): Promise<Settings> => {
     tokenLost: !!row?.token && saved === null,
     inboundHash: row?.inbound_hash ?? null,
     logo: row?.logo_version ? `/logo?v=${row.logo_version}` : null,
+    photo: row?.photo_version ? `/photo?v=${row.photo_version}` : null,
     prefs: { ...PREFS, ...row?.prefs },
     lastTick: row?.tick ?? null,
   };
@@ -88,20 +91,37 @@ export const saveTick = () =>
 
 const sha256 = (s: string | Uint8Array) => createHash('sha256').update(s).digest('hex');
 
-export async function getLogo(): Promise<{ data: Buffer; type: string; version: string } | null> {
+export type Picture = 'logo' | 'photo';
+
+export async function getPicture(which: Picture): Promise<{ data: Buffer; type: string; version: string } | null> {
   const [row] = await query<{ data: string; type: string; version: string }>(
-    `SELECT encode(logo, 'base64') AS data, logo_type AS type, logo_version AS version FROM settings WHERE logo IS NOT NULL`,
+    `SELECT encode(${which}, 'base64') AS data, ${which}_type AS type, ${which}_version AS version FROM settings WHERE ${which} IS NOT NULL`,
   );
   return row ? { ...row, data: Buffer.from(row.data, 'base64') } : null;
 }
 
-/** Null goes back to OpenPorch's logo. */
-export async function saveLogo(logo: { data: Uint8Array; type: string } | null) {
+/** Null goes back to OpenPorch's logo, or to your initials. */
+export async function savePicture(which: Picture, picture: { data: Uint8Array; type: string } | null) {
   await query(
-    `INSERT INTO settings (id, logo, logo_type, logo_version) VALUES (1, decode($1, 'base64'), $2, $3)
-     ON CONFLICT (id) DO UPDATE SET logo = excluded.logo, logo_type = excluded.logo_type, logo_version = excluded.logo_version`,
-    logo ? [Buffer.from(logo.data).toString('base64'), logo.type, sha256(logo.data).slice(0, 12)] : [null, null, null],
+    `INSERT INTO settings (id, ${which}, ${which}_type, ${which}_version) VALUES (1, decode($1, 'base64'), $2, $3)
+     ON CONFLICT (id) DO UPDATE SET ${which} = excluded.${which}, ${which}_type = excluded.${which}_type, ${which}_version = excluded.${which}_version`,
+    picture ? [Buffer.from(picture.data).toString('base64'), picture.type, sha256(picture.data).slice(0, 12)] : [null, null, null],
   );
+}
+
+/** Sends one of them. Its address changes with the picture, so a browser can keep it for good. */
+export async function showPicture(which: Picture, request: Request): Promise<Response> {
+  const picture = await getPicture(which);
+  if (!picture) return new Response('Not found', { status: 404 });
+  const current = new URL(request.url).searchParams.get('v') === picture.version;
+  return new Response(new Uint8Array(picture.data), {
+    headers: {
+      'Content-Type': picture.type,
+      // An SVG opened on its own could otherwise run code here.
+      'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; sandbox",
+      'Cache-Control': current ? `${which === 'logo' ? 'public' : 'private'}, max-age=31536000, immutable` : 'no-cache',
+    },
+  });
 }
 
 /** Makes the key Cloudflare proves itself with. Only its hash is kept, so it's shown once. */

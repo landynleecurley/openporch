@@ -1,5 +1,5 @@
 import {
-  AtSign, Ban, Bell, FileText, Filter, Globe, HardDrive, MailOpen, Palette, PenLine, Plane, ShieldCheck, Signature, Tag, type LucideIcon,
+  Ban, Bell, CircleUser, FileText, Filter, Globe, HardDrive, MailOpen, Palette, PenLine, Plane, ShieldCheck, Signature, Tag, type LucideIcon,
 } from 'lucide-react';
 
 /** One thing you can change: what it's called, where it is on its page, and other words people look for it with. */
@@ -9,8 +9,8 @@ export type SettingsSection = { slug: string; name: string; icon: LucideIcon; ab
 /** Everything in Settings, for the menu and its search. */
 export const GROUPS: { name: string; sections: SettingsSection[] }[] = [
   { name: 'Account', sections: [
-    { slug: 'profile', name: 'Name and addresses', icon: AtSign, about: 'Who your mail comes from.', items: [
-      ['Your name', 'name', 'display sender from'], ['Addresses', 'addresses', 'alias account email default'], ['Logo', 'logo', 'brand picture image'],
+    { slug: 'profile', name: 'Profile and addresses', icon: CircleUser, about: 'Who your mail comes from.', items: [
+      ['Photo', 'photo', 'avatar profile picture image'], ['Your name', 'name', 'display sender from'], ['Addresses', 'addresses', 'alias account email default'],
     ] },
     { slug: 'security', name: 'Password and security', icon: ShieldCheck, about: 'How you sign in, and where.', items: [
       ['Password', 'password', 'change login'], ['Authenticator app', 'authenticator', '2fa two-factor two-step code totp verification'], ['Signed-in devices', 'devices', 'sessions sign out log out phone computer'],
@@ -18,7 +18,7 @@ export const GROUPS: { name: string; sections: SettingsSection[] }[] = [
   ] },
   { name: 'Mail', sections: [
     { slug: 'appearance', name: 'Appearance', icon: Palette, about: 'How your mail looks.', items: [
-      ['Theme', 'theme', 'dark mode light night colors'], ['List spacing', 'spacing', 'density compact comfortable size'],
+      ['Theme', 'theme', 'dark mode light night colors'], ['List spacing', 'spacing', 'density compact comfortable size'], ['Logo', 'logo', 'brand picture image'],
     ] },
     { slug: 'reading', name: 'Reading', icon: MailOpen, about: 'What happens when you open and sort mail.', items: [
       ['Show pictures automatically', 'pictures', 'images remote tracking privacy'], ['Keep newsletters apart', 'newsletters', 'mailing lists tab inbox categories promotions'],

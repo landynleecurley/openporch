@@ -2,9 +2,9 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { LoginForm } from '@/components/LoginForm';
+import { LoginHelp } from '@/components/LoginHelp';
 import { Logo } from '@/components/Logo';
-import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { getOwner, isSignedIn } from '@/lib/auth';
 import { DEMO, installable } from '@/lib/config';
 import { hasDatabase } from '@/lib/db';
@@ -14,26 +14,25 @@ export const metadata: Metadata = { title: 'Sign in', ...installable };
 
 export default async function LoginPage() {
   if (!hasDatabase()) redirect('/setup');
-  if (await isSignedIn()) redirect('/mail');
+  if (await isSignedIn()) redirect('/mail/inbox');
   if (DEMO) redirect('/demo');
   const owner = await getOwner();
   if (!owner) redirect('/setup');
   // The demo is a copy of its own, so visitors never touch this mailbox.
   const demo = process.env.DEMO_URL;
-  const logo = <Logo own={(await getSettings()).logo} size={38} />;
+  const logo = <Logo own={(await getSettings()).logo} size={36} />;
+  const text = 'rounded-sm underline underline-offset-3 outline-none hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50';
   return (
-    <main className="grid min-h-dvh place-content-center justify-items-center gap-6 bg-sidebar p-4">
+    <main className="flex min-h-dvh flex-col items-center gap-7 bg-sidebar px-4 pt-[max(2.5rem,14dvh)] pb-10">
       {demo ? <Link href="/" className="rounded-md outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">{logo}</Link> : logo}
-      <Card className="w-[min(24rem,calc(100vw-2rem))]">
-        <CardHeader>
-          <CardTitle><h1 className="text-lg">Sign in to your mail</h1></CardTitle>
-          {demo && <CardDescription>This mailbox is private. You can look around a demo instead.</CardDescription>}
-        </CardHeader>
-        <CardContent><LoginForm askCode={!!owner.secret || owner.made === 'setup' || !!process.env.VERCEL} /></CardContent>
-        {demo && (
-          <CardFooter className="border-t"><Button asChild variant="outline" className="w-full"><a href={demo}>Try the demo</a></Button></CardFooter>
-        )}
+      <Card className="w-full max-w-100 gap-5 sm:py-8">
+        <CardHeader className="sm:px-8"><CardTitle><h1 className="text-xl tracking-tight">Sign in to your mail</h1></CardTitle></CardHeader>
+        <CardContent className="grid gap-5 sm:px-8">
+          <LoginForm askCode={!!owner.secret || owner.made === 'setup' || !!process.env.VERCEL} />
+          <LoginHelp vercel={!!process.env.VERCEL} />
+        </CardContent>
       </Card>
+      {demo && <p className="text-center text-sm text-muted-foreground">Not your mailbox? <a href={demo} className={text}>Try the demo</a></p>}
     </main>
   );
 }

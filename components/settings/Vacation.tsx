@@ -7,6 +7,7 @@ import { Field, FieldLabel, FieldTitle } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
 import type { Vacation as Reply } from '@/lib/types';
+import { useClock } from '../Clock';
 import { DatePick } from '../DatePick';
 import { Editor } from '../Editor';
 import { Status } from '../Guide';
@@ -17,14 +18,14 @@ import { Fresh, SaveBar, useSave } from './Save';
 import { EDITOR } from './Signatures';
 
 const dayAfter = (d: Date, days: number) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + days);
-const day = (at: number) => new Date(at).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
 
 export const Vacation = () => <Fresh>{(again) => <Form onDiscard={again} />}</Fresh>;
 
 function Form({ onDiscard }: { onDiscard: () => void }) {
   const { prefs: { vacation: saved } } = useMail();
   const [v, setV] = useState(saved);
-  const [now] = useState(() => Date.now());
+  const { now, locale } = useClock();
+  const day = (at: number) => new Date(at).toLocaleDateString(locale, { weekday: 'long', month: 'long', day: 'numeric' });
   const { save, pending, error } = useSave();
   const set = (change: Partial<Reply>) => setV((old) => ({ ...old, ...change }));
   const dirty = (Object.keys(v) as (keyof Reply)[]).some((key) => v[key] !== saved[key]);

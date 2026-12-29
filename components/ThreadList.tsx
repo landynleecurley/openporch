@@ -12,7 +12,8 @@ import type { ListQuery } from '@/lib/mailbox';
 import { shortAddress } from '@/lib/text';
 import type { ThreadRow } from '@/lib/types';
 import { cn } from '@/lib/utils';
-import { sayWhen } from '@/lib/when';
+import { longTime, sectionOf } from '@/lib/when';
+import { useClock } from './Clock';
 import { LabelChip } from './LabelChip';
 import { LabelMenu } from './LabelMenu';
 import { useMail, useWhere } from './Mail';
@@ -34,6 +35,7 @@ export function ThreadList({ threads, list, more, query, openId, addresses }: {
   addresses: string[];
 }) {
   const mail = useMail();
+  const clock = useClock();
   const { base } = useWhere();
   const [picked, setPicked] = useState<string[]>([]);
   const [everything, setEverything] = useState(false);
@@ -41,6 +43,13 @@ export function ThreadList({ threads, list, more, query, openId, addresses }: {
   const chosen = threads.filter((t) => picked.includes(t.id));
   const target: Target = everything ? list : chosen.map((t) => t.id);
   const bin = list.view === 'trash' || list.view === 'spam' ? list.view : null;
+
+  // Snoozed ones are in the order they come back.
+  const sections = new Map<string, ThreadRow[]>();
+  for (const t of threads) {
+    const name = list.view === 'snoozed' ? '' : sectionOf(t.at, clock);
+    sections.set(name, [...sections.get(name) ?? [], t]);
+  }
 
   const clear = () => { setPicked([]); setEverything(false); };
   const pick = (id: string, on: boolean, range: boolean) => {
@@ -121,12 +130,17 @@ export function ThreadList({ threads, list, more, query, openId, addresses }: {
         </div>
       )}
       {bin && <p className="border-b px-4 py-2.5 text-sm text-muted-foreground">Emptied after 30 days.</p>}
-      <ul>
-        {threads.map((t) => (
-          <Row key={t.id} thread={t} href={`${base}/${toCode(t.id)}${query}`} open={t.id === openId} addresses={addresses} view={list.view}
-            picked={everything || picked.includes(t.id)} onPick={(on, range) => pick(t.id, on, range)} />
-        ))}
-      </ul>
+      {[...sections].map(([name, rows]) => (
+        <section key={name} aria-label={name || undefined}>
+          {name && <h2 className="sticky top-(--header) z-5 bg-background px-4 pt-2.5 pb-1 text-xs font-medium text-muted-foreground">{name}</h2>}
+          <ul>
+            {rows.map((t) => (
+              <Row key={t.id} thread={t} href={`${base}/${toCode(t.id)}${query}`} open={t.id === openId} addresses={addresses} view={list.view}
+                picked={everything || picked.includes(t.id)} onPick={(on, range) => pick(t.id, on, range)} />
+            ))}
+          </ul>
+        </section>
+      ))}
     </>
   );
 }
@@ -175,6 +189,7 @@ function Row({ thread: t, href, open, picked, onPick, addresses, view }: {
     };
   }, [mail, swipes, t.id]);
 
+  const clock = useClock();
   const waiting = t.snoozedUntil !== null && view === 'snoozed';
   return (
     <li ref={row} data-row data-unread={t.unread || undefined}
@@ -188,7 +203,7 @@ function Row({ thread: t, href, open, picked, onPick, addresses, view }: {
           onClick={(e) => { shift.current = e.shiftKey; }} onCheckedChange={(on) => onPick(on === true, shift.current)} />
       </label>
       <Link href={href} prefetch={false} data-thread aria-current={open ? 'true' : undefined} draggable
-        className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-0.5 py-3 pr-4 pl-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset group-data-[density=compact]/shell:py-2 group-data-[swipe]/row:bg-background"
+        className="grid scroll-mt-[calc(var(--header)+2rem)] grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-0.5 py-3 pr-4 pl-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset group-data-[density=compact]/shell:py-2 group-data-[swipe]/row:bg-background"
         onDragStart={(e) => { e.dataTransfer.setData('application/x-thread', t.id); e.dataTransfer.effectAllowed = 'move'; }}>
         <span className="flex min-w-0 items-baseline gap-1.5">
           {t.unread && <span className="sr-only">Unread. </span>}
@@ -196,18 +211,20 @@ function Row({ thread: t, href, open, picked, onPick, addresses, view }: {
           {(t.count ?? 1) > 1 && <small aria-label={`${t.count} emails`} className="text-xs text-muted-foreground tabular-nums">{t.count}</small>}
           {t.hasDraft && <span className="text-xs text-destructive">Draft</span>}
         </span>
-        <span className="flex items-center gap-1 justify-self-end text-xs text-muted-foreground tabular-nums group-hover/row:invisible group-data-[unread]/row:font-semibold group-data-[unread]/row:text-primary">
+        <span className="flex items-center gap-1 justify-self-end text-xs text-muted-foreground group-data-[unread]/row:font-semibold group-data-[unread]/row:text-primary">
           {t.muted && <VolumeX className="size-3.5" aria-label="Muted" />}
-          {waiting ? <><AlarmClock className="size-3.5" aria-label="Comes back" /><Time at={t.snoozedUntil!} long /></> : <Time at={t.at} />}
+          {waiting ? <><AlarmClock className="size-3.5" aria-label="Comes back" /><Time at={t.snoozedUntil!} long className="inline-block first-letter:uppercase" /></> : <Time at={t.at} />}
         </span>
-        <span className="truncate group-data-[unread]/row:font-semibold">
-          {t.labels.map((l) => <LabelChip key={l.id} label={l} className="mr-1.5 px-1.5 py-0 align-[1px]" />)}
-          {t.subject || '(no subject)'}
-        </span>
-        <span className="flex items-center justify-end gap-1.5 text-xs text-muted-foreground group-data-[density=compact]/shell:mr-7">
-          {t.snoozedUntil !== null && !waiting && <AlarmClock className="size-3.5 shrink-0" aria-label={`Was snoozed until ${sayWhen(t.snoozedUntil)}`} />}
-          {addresses.length > 1 && <span className="max-w-28 truncate">{shortAddress(t.address, addresses)}</span>}
-          {t.hasFiles && <Paperclip className="size-3.5 shrink-0" role="img" aria-label="Has attachments" />}
+        <span className="col-span-2 flex gap-3">
+          <span className="min-w-0 flex-1 truncate group-data-[unread]/row:font-semibold">
+            {t.labels.map((l) => <LabelChip key={l.id} label={l} className="mr-1.5 px-1.5 py-0 align-[1px]" />)}
+            {t.subject || '(no subject)'}
+          </span>
+          <span className="flex shrink-0 items-center gap-1.5 text-xs text-muted-foreground group-data-[density=compact]/shell:mr-7">
+            {t.snoozedUntil !== null && !waiting && <AlarmClock className="size-3.5 shrink-0" aria-label={`Was snoozed until ${longTime(t.snoozedUntil, clock)}`} />}
+            {addresses.length > 1 && <span className="max-w-28 truncate">{shortAddress(t.address, addresses)}</span>}
+            {t.hasFiles && <Paperclip className="size-3.5 shrink-0" role="img" aria-label="Has attachments" />}
+          </span>
         </span>
         <span className="col-span-2 mr-8 min-h-5 truncate text-muted-foreground group-data-[density=compact]/shell:hidden">{t.snippet}</span>
       </Link>
@@ -215,7 +232,8 @@ function Row({ thread: t, href, open, picked, onPick, addresses, view }: {
         onClick={() => mail.act([t.id], t.starred ? 'unstar' : 'star')}>
         <Star fill={t.starred ? 'currentColor' : 'none'} />
       </Tool>
-      <div className="absolute top-1 right-2 hidden rounded-md bg-muted group-hover/row:flex group-has-focus-visible/row:flex has-aria-expanded:flex">
+      {/* Over the end of the text, so the date stays readable. */}
+      <div className="absolute right-9 bottom-1 hidden bg-inherit [mask-image:linear-gradient(to_right,transparent,black_1.5rem)] pl-6 group-data-[density=compact]/shell:bottom-0 group-hover/row:flex group-has-focus-visible/row:flex has-aria-expanded:flex">
         {view === 'trash' || view === 'spam' || view === 'archive'
           ? <Tool plain size="icon-sm" label={view === 'spam' ? 'Not spam' : 'Move to inbox'} onClick={() => mail.act([t.id], 'inbox')}><Inbox /></Tool>
           : <Tool plain size="icon-sm" label="Archive" keys="e" onClick={() => mail.act([t.id], 'archive')}><Archive /></Tool>}

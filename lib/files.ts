@@ -63,3 +63,31 @@ export function parseTable(text: string, maxRows = 8, maxColumns = 8): string[][
   if (rows.length < maxRows && (cell || row.length > 0)) endRow();
   return rows;
 }
+
+/** One sheet of a spreadsheet, or a whole CSV file. */
+export type Sheet = {
+  name: string;
+  rows: string[][];
+  /** Each column's, in pixels. */
+  widths: number[];
+  merges: { row: number; col: number; rows: number; cols: number }[];
+  /** Whether there was more than fits here. */
+  cut: boolean;
+};
+
+export const MAX_ROWS = 20_000;
+export const MAX_COLUMNS = 200;
+
+/** Wide enough for what's in the first rows, within reason. */
+export const columnWidths = (rows: string[][]) =>
+  Array.from({ length: Math.max(0, ...rows.map((r) => r.length)) }, (_, c) =>
+    Math.min(Math.max(72, 20 + 7.5 * Math.max(...rows.slice(0, 200).map((r) => r[c]?.length ?? 0))), 320));
+
+/** Excel saves some text files as UTF-16, and older programs use Windows' own letters. */
+export function decodeText(bytes: Uint8Array): string {
+  if (bytes[0] === 0xff && bytes[1] === 0xfe) return new TextDecoder('utf-16le').decode(bytes).replace(/\uFFFD+$/, '');
+  if (bytes[0] === 0xfe && bytes[1] === 0xff) return new TextDecoder('utf-16be').decode(bytes).replace(/\uFFFD+$/, '');
+  // A cut can land inside a character.
+  const text = new TextDecoder().decode(bytes).replace(/\uFFFD+$/, '');
+  return text.includes('\uFFFD') ? new TextDecoder('windows-1252').decode(bytes) : text;
+}

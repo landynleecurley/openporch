@@ -5,14 +5,13 @@ import { cache } from 'react';
 import { unstable_cache } from 'next/cache';
 import { cookies, headers } from 'next/headers';
 import { redirect } from 'next/navigation';
-import { APP_NAME } from './brand';
+import { APP_NAME, SESSION } from './brand';
 import { DEMO } from './config';
 import { MIN_KEY, checkPassword, checkTotp, hashPassword, newTotpSecret, seal, totpLink, unseal } from './credentials';
 import { query } from './db';
 import { visitor } from './demo';
 import { deviceName } from './text';
 
-const COOKIE = process.env.NODE_ENV === 'production' ? '__Host-session' : 'inbox_session';
 const DAYS = 14;
 const MAX_FAILURES = 8;
 
@@ -20,7 +19,7 @@ const sha256 = (s: string) => createHash('sha256').update(s).digest('hex');
 
 export async function isSignedIn(): Promise<boolean> {
   if (DEMO) return (await visitor()) !== null;
-  const token = (await cookies()).get(COOKIE)?.value;
+  const token = (await cookies()).get(SESSION)?.value;
   return !!token && isOpen(sha256(token), deviceName((await headers()).get('user-agent') ?? ''));
 }
 
@@ -41,7 +40,7 @@ const wasOpen = unstable_cache(async (hash: string) => {
 
 /** Like `isSignedIn`, but the database is only asked now and then. Not for anything that shows mail. */
 export async function isKnown(): Promise<boolean> {
-  const token = (await cookies()).get(COOKIE)?.value;
+  const token = (await cookies()).get(SESSION)?.value;
   return !!token && wasOpen(sha256(token)).catch(() => false);
 }
 
@@ -170,7 +169,7 @@ export async function changeOwner(password: string, code: string, next: { passwo
 
 export type Device = { id: string; device: string; place: string; since: number | null; seen: number | null; here: boolean };
 
-const mySession = async () => sha256((await cookies()).get(COOKIE)?.value ?? '');
+const mySession = async () => sha256((await cookies()).get(SESSION)?.value ?? '');
 
 /** Everywhere you're signed in, this device first. */
 export const getDevices = async () => query<Device>(
@@ -204,7 +203,7 @@ async function openSession(): Promise<void> {
      VALUES ($1, now() + interval '${DAYS} days', $2, $3, now(), now())`,
     [sha256(token), deviceName(h.get('user-agent') ?? ''), placeOf(h)],
   );
-  (await cookies()).set(COOKIE, token, {
+  (await cookies()).set(SESSION, token, {
     httpOnly: true,
     secure: process.env.NODE_ENV === 'production',
     sameSite: 'lax',
@@ -215,7 +214,7 @@ async function openSession(): Promise<void> {
 
 export async function signOut(): Promise<void> {
   const jar = await cookies();
-  const token = jar.get(COOKIE)?.value;
+  const token = jar.get(SESSION)?.value;
   if (token) await query('DELETE FROM sessions WHERE token_hash = $1', [sha256(token)]);
-  jar.set(COOKIE, '', { path: '/', maxAge: 0, secure: process.env.NODE_ENV === 'production' });
+  jar.set(SESSION, '', { path: '/', maxAge: 0, secure: process.env.NODE_ENV === 'production' });
 }

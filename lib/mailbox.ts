@@ -2,7 +2,7 @@ import 'server-only';
 import { randomUUID } from 'node:crypto';
 import { cache } from 'react';
 import { query } from './db';
-import { previewKind } from './files';
+import { decodeText, previewKind } from './files';
 import { filterSql } from './rules';
 import { namesPlace, parseSearch, searchSql } from './search';
 import { oneLine, splitQuoted } from './text';
@@ -149,10 +149,7 @@ export const getThread = cache(async (
       [readable.map((a) => a.id)],
     );
     for (const a of readable) {
-      const bytes = Buffer.from(starts.find((s) => s.id === a.id)?.start ?? '', 'base64');
-      // Excel saves some text files as UTF-16. The cut can land inside a character.
-      const utf16 = bytes[0] === 0xff && bytes[1] === 0xfe;
-      a.start = new TextDecoder(utf16 ? 'utf-16le' : 'utf-8').decode(bytes).replace(/\uFFFD+$/, '');
+      a.start = decodeText(Buffer.from(starts.find((s) => s.id === a.id)?.start ?? '', 'base64'));
     }
   }
   return {

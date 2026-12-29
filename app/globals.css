@@ -9,7 +9,8 @@
   &:where(:root:has([data-theme='dark']) *) { @slot; }
 }
 
-:root {
+/* `data-scheme` is for a part of the page that's always light or always dark. */
+:root, [data-scheme] {
   color-scheme: light dark;
   --radius: 0.5rem;
   --background: light-dark(#fffefb, #1d201c);
@@ -40,8 +41,8 @@
   --sidebar-border: var(--border);
   --sidebar-ring: var(--ring);
 }
-:root:has([data-theme='light']) { color-scheme: light; }
-:root:has([data-theme='dark']) { color-scheme: dark; }
+:root:has([data-theme='light']), [data-scheme='light'] { color-scheme: light; }
+:root:has([data-theme='dark']), [data-scheme='dark'] { color-scheme: dark; }
 
 /* Room for the iPhone's home bar. The installed app covers it, but reports none. */
 :root { --bar: env(safe-area-inset-bottom, 0px); }

@@ -47,16 +47,29 @@ async function run(statements: Statement[]): Promise<unknown[]> {
   });
 }
 
+const filling = new Map<string, Promise<void>>();
+/** A page asks for several things at once. The first one makes the mailbox and the others wait, so the database isn't sent all of it many times over. */
+function fillOnce(name: string): Promise<void> {
+  const made = filling.get(name) ?? fill(name).finally(() => filling.delete(name));
+  filling.set(name, made);
+  return made;
+}
+
 /** Everything in one statement, which is all a request to Neon can carry. */
 async function fill(name: string) {
   const { SAMPLE_SQL } = await import('./sample');
   await run([[`DO $demo$
     DECLARE gone text;
     BEGIN
-      -- A page asks for several things at once, and only the first one makes the mailbox.
+      -- Another copy of the app may be making the same mailbox.
       -- The table is read because to_regnamespace() can miss what another connection just made.
       PERFORM pg_advisory_xact_lock(1);
-      IF EXISTS (SELECT 1 FROM pg_namespace WHERE nspname = '${name}') THEN RETURN; END IF;
+      IF EXISTS (SELECT 1 FROM pg_namespace WHERE nspname = '${name}') THEN
+        -- Made by an older version of the app, which may have had fewer columns.
+        SET LOCAL search_path TO ${name};
+        ${SCHEMA.join(';\n')};
+        RETURN;
+      END IF;
       FOR gone IN
         SELECT nspname FROM (
           SELECT n.nspname, row_number() OVER (ORDER BY n.nspname DESC) AS newest,
@@ -81,9 +94,9 @@ export async function queryDemo<T>(text: string, params: unknown[]): Promise<T[]
   try {
     return await ask();
   } catch (err) {
-    // No such table: they're new, or their mailbox was cleared.
-    if ((err as { code?: string }).code !== '42P01') throw err;
-    await fill(name);
+    // No such table or column: they're new, their mailbox was cleared, or the app was updated since.
+    if (!['42P01', '42703'].includes((err as { code?: string }).code ?? '')) throw err;
+    await fillOnce(name);
     return ask();
   }
 }

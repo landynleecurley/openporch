@@ -1,5 +1,4 @@
 import type { Metadata } from 'next';
-import { cookies } from 'next/headers';
 import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
 import { Inbox, Mail as MailIcon } from 'lucide-react';
@@ -13,6 +12,7 @@ import { Button } from '@/components/ui/button';
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia } from '@/components/ui/empty';
 import { SidebarTrigger } from '@/components/ui/sidebar';
 import { isSignedIn, requireUser } from '@/lib/auth';
+import { getClock } from '@/lib/clock';
 import { listDrafts } from '@/lib/drafts';
 import { type ListQuery, getCounts, getThread, listThreads } from '@/lib/mailbox';
 import { type Place, placeLink, readPlace, toCode } from '@/lib/links';
@@ -73,7 +73,7 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
 export default async function ListPage(props: Props) {
   await requireUser();
   if (!(await props.params).path) redirect(placeLink({ folder: 'inbox' }));
-  const [at, sp, { addresses, prefs, lastTick }, jar] = await Promise.all([where(props), props.searchParams, getSettings(), cookies()]);
+  const [at, sp, { addresses, prefs, lastTick }, { zone }] = await Promise.all([where(props), props.searchParams, getSettings(), getClock()]);
   // Nothing can arrive or leave without an address.
   if (addresses.length === 0) redirect('/setup');
   if (!at) notFound();
@@ -108,7 +108,8 @@ export default async function ListPage(props: Props) {
     <><Link href="/mail/settings/profile">Add your address in Settings</Link> to start sending and receiving mail.</>
   );
   const PANES = 'grid min-h-0 flex-1 md:grid-cols-[minmax(17.5rem,23.5rem)_minmax(0,1fr)] print:block';
-  const LIST = 'flex min-h-0 min-w-0 flex-col overflow-y-auto pb-20 md:border-r lg:pb-0 print:hidden';
+  // Day headings stop right under the header, which is this tall.
+  const LIST = '[--header:6.9375rem] md:[--header:6.4375rem] flex min-h-0 min-w-0 flex-col overflow-y-auto pb-20 md:border-r lg:pb-0 print:hidden';
 
   if (view === 'drafts' || view === 'scheduled') {
     if (place.thread) notFound();
@@ -130,7 +131,7 @@ export default async function ListPage(props: Props) {
 
   const list: ListQuery = {
     view, label: label?.id, tab,
-    ...(address && { address }), ...(search && { search }), timeZone: zoneOf(jar.get('tz')?.value),
+    ...(address && { address }), ...(search && { search }), timeZone: zone,
   };
   const [{ threads, more }, open, counts] = await Promise.all([
     listThreads(list, page),
@@ -183,13 +184,4 @@ function Nothing({ pane = false, children }: { pane?: boolean; children: React.R
       </EmptyHeader>
     </Empty>
   );
-}
-
-/** The reader's own time zone, if their browser sent one that exists. */
-function zoneOf(cookie: string | undefined): string {
-  try {
-    return new Intl.DateTimeFormat('en', { timeZone: decodeURIComponent(cookie ?? 'UTC') }).resolvedOptions().timeZone;
-  } catch {
-    return 'UTC';
-  }
 }

@@ -6,7 +6,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Field, FieldDescription, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
-import { EMAIL_RE } from '@/lib/text';
+import { EMAIL_RE, domainOf } from '@/lib/text';
 import { OWNED } from './Section';
 import { Tool } from './Tool';
 
@@ -43,7 +43,8 @@ export function useAddresses(saved: string[], onChange: (problem: string) => voi
         <ul className={OWNED}>
           {addresses.map((a, i) => (
             <li key={a}>
-              <span className="min-w-0 flex-1 wrap-anywhere">{a}</span>
+              {/* Too long for one line, it breaks before the @. */}
+              <span className="min-w-0 flex-1 wrap-anywhere">{a.split('@')[0]}<wbr />@{domainOf(a)}</span>
               {i === 0
                 ? <Badge variant="secondary">Default</Badge>
                 : <Button type="button" variant="ghost" size="sm" onClick={() => change([a, ...addresses.filter((b) => b !== a)])}>Make default</Button>}

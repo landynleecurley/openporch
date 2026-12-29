@@ -9,7 +9,8 @@ import { FieldError } from '@/components/ui/field';
 import { forwardSubject, replySubject } from '@/lib/text';
 import { placeLink } from '@/lib/links';
 import type { Draft, MessageRow, ThreadRow } from '@/lib/types';
-import { sayWhen } from '@/lib/when';
+import { longTime } from '@/lib/when';
+import { useClock } from './Clock';
 import { LabelChip } from './LabelChip';
 import { type Start, newId, useMail, useWhere, withSignature } from './Mail';
 import { Message } from './Message';
@@ -164,6 +165,6 @@ function Step({ href, label, keys, children }: { href?: string; label: string; k
 }
 
 function Snooze({ until }: { until: number }) {
-  const [now] = useState(() => Date.now());
-  return <span suppressHydrationWarning>{until > now ? `Snoozed until ${sayWhen(until)}` : `Back from its snooze since ${sayWhen(until)}`}</span>;
+  const clock = useClock();
+  return `${until > clock.now ? 'Snoozed until' : 'Back from its snooze since'} ${longTime(until, clock)}`;
 }

@@ -111,10 +111,10 @@ export const MAX_FILES_BYTES = 18_000_000;
 export const UPLOAD_PIECE = 3_000_000;
 
 export const LOGO_TYPES = ['image/png', 'image/jpeg', 'image/webp', 'image/svg+xml'];
-export const MAX_LOGO_BYTES = 500_000;
+export const MAX_PICTURE_BYTES = 500_000;
 
 /** What a picture really is, going by its contents rather than its name. */
-export function logoType(bytes: Uint8Array): string | null {
+export function pictureType(bytes: Uint8Array): string | null {
   const start = new TextDecoder('latin1').decode(bytes.subarray(0, 1024));
   if (start.startsWith('\x89PNG\r\n\x1a\n')) return 'image/png';
   if (start.startsWith('\xff\xd8\xff')) return 'image/jpeg';

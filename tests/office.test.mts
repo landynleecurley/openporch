@@ -3,10 +3,21 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { strToU8, zipSync } from 'fflate';
 import * as XLSX from 'xlsx';
-import { officeToHtml } from '../lib/office.ts';
+import { readOffice } from '../lib/office.ts';
 
 const fixture = (name: string) => new Uint8Array(readFileSync(new URL(`fixtures/${name}`, import.meta.url)));
 const utf16 = (s: string) => new Uint8Array(Buffer.from(s, 'utf16le'));
+
+const officeToHtml = async (bytes: Uint8Array) => {
+  const office = await readOffice(bytes);
+  assert.ok('html' in office);
+  return office.html;
+};
+const readSheets = async (bytes: Uint8Array) => {
+  const office = await readOffice(bytes);
+  assert.ok('sheets' in office);
+  return office.sheets;
+};
 
 /** An Office 97 container holding these streams. */
 function container(streams: Record<string, Uint8Array>): Uint8Array {
@@ -27,22 +38,29 @@ for (const type of ['doc', 'docx', 'odt', 'rtf']) {
 }
 
 for (const type of ['xlsx', 'biff8', 'biff5', 'ods', 'xlsb'] as const) {
-  test(`${type}: sheets become tables`, async () => {
+  test(`${type}: every sheet comes through`, async () => {
     const book = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(book, XLSX.utils.aoa_to_sheet([['Item', 'Price'], ['<b>Notebook</b>', 18.5]]), 'Prices');
     XLSX.utils.book_append_sheet(book, XLSX.utils.aoa_to_sheet([['Second']]), 'More');
     const bytes = new Uint8Array(XLSX.write(book, { type: 'buffer', bookType: type }));
-    const html = await officeToHtml(bytes);
-    assert.ok(html.includes('<h2>Prices</h2>') && html.includes('<h2>More</h2>'), html);
-    assert.ok(html.includes('&lt;b&gt;Notebook&lt;/b&gt;') && html.includes('<td class="n">18.5</td>'), html);
+    const sheets = await readSheets(bytes);
+    assert.deepEqual(sheets.map((s) => [s.name, s.rows, s.cut]), [
+      ['Prices', [['Item', 'Price'], ['<b>Notebook</b>', '18.5']], false], ['More', [['Second']], false],
+    ]);
   });
 }
 
-test('long sheets are cut', async () => {
+test('sheets keep their row numbers, merged cells and widths, and say when they are cut', async () => {
   const book = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(book, XLSX.utils.aoa_to_sheet(Array.from({ length: 500 }, (_, i) => [`r${i}`])), 'A');
-  const html = await officeToHtml(new Uint8Array(XLSX.write(book, { type: 'buffer', bookType: 'xlsx' })));
-  assert.ok(html.includes('r99') && !html.includes('r100<') && html.includes('to see the rest'));
+  const sheet = XLSX.utils.sheet_add_aoa(XLSX.utils.aoa_to_sheet([]), [['Title'], [], ['a', 'b']], { origin: 'B2' });
+  sheet['!merges'] = [XLSX.utils.decode_range('B2:C2')];
+  XLSX.utils.book_append_sheet(book, sheet, 'A');
+  XLSX.utils.book_append_sheet(book, XLSX.utils.aoa_to_sheet(Array.from({ length: 20_010 }, (_, i) => [`r${i}`])), 'Long');
+  const [small, long] = await readSheets(new Uint8Array(XLSX.write(book, { type: 'buffer', bookType: 'xlsx' })));
+  assert.deepEqual(small.rows, [['', '', ''], ['', 'Title', ''], [], ['', 'a', 'b']]);
+  assert.deepEqual(small.merges, [{ row: 1, col: 1, rows: 1, cols: 2 }]);
+  assert.equal(small.widths.length, 3);
+  assert.ok(long.cut && long.rows.length === 20_000 && !small.cut);
 });
 
 test('pptx: slides in the order shown, with titles, tables and pictures', async () => {

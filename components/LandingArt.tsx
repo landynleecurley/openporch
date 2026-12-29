@@ -248,8 +248,8 @@ export const TogetherScene = () => (
     </Paper>
     <Paper className="absolute top-[6.4em] left-[1.2em] grid w-[14.6em] gap-[.15em] p-[.7em] text-[.95em]">
       <span className="px-[.7em] pt-[.3em] pb-[.4em] text-[.78em] text-muted-foreground">Addresses</span>
-      {([['All together', 5, Layers], ['sales', 2, AtSign], ['hello', 2, AtSign], ['billing', 1, AtSign]] as const).map(([name, n, Icon], i) => (
-        <span key={name} className={cn('flex items-center gap-[.7em] rounded-[.5em] px-[.7em] py-[.55em]', i === 0 && 'bg-accent font-semibold')}><Icon className="size-[1.1em]" />{name}<span className="ml-auto text-[.82em] font-medium text-primary">{n}</span></span>
+      {([['All together', 5, Layers], ['sales', 2, null], ['hello', 2, null], ['billing', 1, null]] as const).map(([name, n, Icon], i) => (
+        <span key={name} className={cn('flex items-center gap-[.7em] rounded-[.5em] px-[.7em] py-[.55em]', i === 0 && 'bg-accent font-semibold')}>{Icon ? <Icon className="size-[1.1em]" /> : <span className="grid size-[1.1em] place-items-center rounded-[.25em] bg-current/15 text-[.7em] leading-none font-semibold uppercase">{name[0]}</span>}{name}<span className="ml-auto text-[.82em] font-medium text-primary">{n}</span></span>
       ))}
     </Paper>
   </Scene>

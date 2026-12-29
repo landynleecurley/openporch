@@ -1,5 +1,7 @@
 /** The app's name, used in titles, the sidebar and the sign-in page. */
 export const APP_NAME = 'OpenPorch';
+/** The cookie that keeps you signed in. */
+export const SESSION = process.env.NODE_ENV === 'production' ? '__Host-session' : 'inbox_session';
 export const SOURCE_URL = 'https://github.com/landynleecurley/openporch';
 /** Puts a new copy on Vercel with a Neon database, and asks only for SETTINGS_KEY. The README has the same link. */
 export const DEPLOY_URL =
