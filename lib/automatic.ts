@@ -8,6 +8,7 @@ import { isPublic } from './domain';
 import { sendDue } from './drafts';
 import { cleanHtml, writtenText } from './html';
 import { emptyOldBins } from './mailbox';
+import { WROTE_TO } from './rules';
 import { send } from './send';
 import { getSettings } from './settings';
 import { replySubject } from './text';
@@ -28,10 +29,7 @@ export async function answerWhileAway(email: { from: string; to: string; subject
   const from = email.from.toLowerCase();
   if (!v.on || (v.start && now < v.start) || (v.end && now >= v.end) || addresses.includes(from)) return;
   if (v.knownOnly) {
-    const known = await query(
-      `SELECT 1 FROM messages WHERE outgoing AND $1 = ANY(regexp_split_to_array(lower(to_addrs || ',' || cc_addrs || ',' || bcc_addrs), '[,[:space:]]+')) LIMIT 1`,
-      [from],
-    );
+    const known = await query(`${WROTE_TO} LIMIT 1`, [from]);
     if (known.length === 0) return;
   }
   const claimed = await query(

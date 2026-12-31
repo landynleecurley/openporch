@@ -83,6 +83,8 @@ export const SCHEMA = [
   `ALTER TABLE messages ADD COLUMN IF NOT EXISTS unsubscribe_click boolean NOT NULL DEFAULT false`,
   `ALTER TABLE messages ADD COLUMN IF NOT EXISTS headers text`,
   `ALTER TABLE messages ADD COLUMN IF NOT EXISTS undelivered text NOT NULL DEFAULT ''`,
+  // Why an email looks like spam, as names from lib/spam.ts.
+  `ALTER TABLE messages ADD COLUMN IF NOT EXISTS signs text NOT NULL DEFAULT ''`,
   `ALTER TABLE settings ADD COLUMN IF NOT EXISTS prefs jsonb`,
   `ALTER TABLE settings ADD COLUMN IF NOT EXISTS last_tick timestamptz`,
   `ALTER TABLE settings ADD COLUMN IF NOT EXISTS photo bytea`,
@@ -112,6 +114,8 @@ export const SCHEMA = [
     created_at  timestamptz NOT NULL DEFAULT now()
   )`,
   `CREATE TABLE IF NOT EXISTS spam_senders (address text PRIMARY KEY)`,
+  // People whose mail you said isn't spam.
+  `CREATE TABLE IF NOT EXISTS good_senders (address text PRIMARY KEY)`,
   `CREATE TABLE IF NOT EXISTS templates (
     id       uuid PRIMARY KEY DEFAULT gen_random_uuid(),
     name     text NOT NULL,

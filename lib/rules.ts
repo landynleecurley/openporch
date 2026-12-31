@@ -2,6 +2,8 @@ import 'server-only';
 import { cache } from 'react';
 import { query } from './db';
 import { parseSearch, searchSql } from './search';
+import type { Incoming } from './spam';
+import { EMAIL_RE } from './text';
 import type { Color, Filter, FilterActions, Label, Template } from './types';
 
 /* Labels, filters and templates: small lists you make yourself. */
@@ -46,11 +48,42 @@ export const saveFilter = (id: string | null, search: string, actions: FilterAct
     : query('INSERT INTO filters (query, actions) VALUES ($1, $2::text::jsonb)', [search, JSON.stringify(actions)]);
 export const deleteFilter = (id: string) => query('DELETE FROM filters WHERE id = $1', [id]);
 
-export const getSpamSenders = async () =>
-  (await query<{ address: string }>('SELECT address FROM spam_senders ORDER BY address LIMIT 500')).map((r) => r.address);
+const sendersIn = async (table: 'spam_senders' | 'good_senders') =>
+  (await query<{ address: string }>(`SELECT address FROM ${table} ORDER BY address LIMIT 500`)).map((r) => r.address);
+export const getSpamSenders = () => sendersIn('spam_senders');
+export const getGoodSenders = () => sendersIn('good_senders');
 export const allowSender = (address: string) => query('DELETE FROM spam_senders WHERE address = $1', [address.toLowerCase()]);
-export const blockSender = (address: string) =>
-  query('INSERT INTO spam_senders VALUES ($1) ON CONFLICT DO NOTHING', [address.toLowerCase()]);
+export async function blockSender(address: string): Promise<void> {
+  await query('INSERT INTO spam_senders VALUES ($1) ON CONFLICT DO NOTHING', [address.toLowerCase()]);
+  await distrustSenders([address]);
+}
+/** Their mail never goes to Spam by itself again, and what's here loses its warning. One about a faked address stays, since anyone could be faking it. */
+export async function trustSenders(addresses: string[]): Promise<void> {
+  const good = addresses.filter((a) => EMAIL_RE.test(a)).map((a) => a.toLowerCase());
+  await query('INSERT INTO good_senders SELECT unnest($1::text[]) ON CONFLICT DO NOTHING', [good]);
+  await query(`UPDATE messages SET suspicious = false WHERE suspicious AND lower(from_addr) = ANY($1::text[]) AND signs <> '' AND signs NOT LIKE '%forged%'`, [good]);
+}
+/** Puts the warnings back too. */
+export async function distrustSenders(addresses: string[]): Promise<void> {
+  const all = addresses.map((a) => a.toLowerCase());
+  await query('DELETE FROM good_senders WHERE address = ANY($1::text[])', [all]);
+  await query(`UPDATE messages SET suspicious = true WHERE NOT suspicious AND signs <> '' AND lower(from_addr) = ANY($1::text[])`, [all]);
+}
+
+/** Whether an email of ours went to $1. */
+export const WROTE_TO = `SELECT 1 FROM messages WHERE outgoing AND $1 = ANY(regexp_split_to_array(lower(to_addrs || ',' || cc_addrs || ',' || bcc_addrs), '[,[:space:]]+'))`;
+
+/** How well you know who sent an email. `refs` are the emails it answers. */
+export async function howKnown(address: string, refs: string[]): Promise<Incoming['knows']> {
+  const [row] = await query<{ well: boolean; seen: boolean }>(
+    `SELECT EXISTS (${WROTE_TO}) OR EXISTS (SELECT 1 FROM good_senders WHERE address = $1)
+              OR EXISTS (SELECT 1 FROM messages WHERE outgoing AND message_id = ANY($2::text[])) AS well,
+            EXISTS (SELECT 1 FROM messages m JOIN threads t ON t.id = m.thread_id
+              WHERE NOT m.outgoing AND lower(m.from_addr) = $1 AND t.folder NOT IN ('spam', 'trash')) AS seen`,
+    [address.toLowerCase(), refs],
+  );
+  return row.well ? 'well' : row.seen ? 'seen' : 'new';
+}
 
 export const getTemplates = () => query<Template>('SELECT id, name, subject, html FROM templates ORDER BY lower(name)');
 export const saveTemplate = (id: string | null, name: string, subject: string, html: string) =>

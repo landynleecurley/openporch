@@ -31,7 +31,7 @@ function useChoices() {
     mail.toast(result ? { text: result.error, bad: true } : { text: 'Saved.', seconds: 2 });
   };
   const prefs = { ...mail.prefs, ...made };
-  const toggle = (id: string, key: 'shortcuts' | 'pictures' | 'tabs') => <Switch id={id} checked={prefs[key]} onCheckedChange={(on) => void save({ [key]: on })} />;
+  const toggle = (id: string, key: 'shortcuts' | 'pictures' | 'tabs' | 'spamCheck') => <Switch id={id} checked={prefs[key]} onCheckedChange={(on) => void save({ [key]: on })} />;
   const pick = (id: string, value: number | boolean, options: [number | boolean, string][], onPick: (value: string) => void) => (
     <NativeSelect id={id} value={String(value)} onChange={(e) => onPick(e.target.value)}>{options.map(([v, text]) => <NativeSelectOption key={String(v)} value={String(v)}>{text}</NativeSelectOption>)}</NativeSelect>
   );
@@ -108,6 +108,15 @@ export function Reading() {
         {(id) => pick(id, prefs.next, [[false, 'Back to the list'], [true, 'Next conversation']], (v) => void save({ next: v === 'true' }))}
       </Row>
       <Row id="shortcuts" name="Keyboard shortcuts" about={<>Get through your mail without the mouse. <Dialog><DialogTrigger asChild><button type="button" className="rounded-sm font-medium text-primary underline underline-offset-4 outline-none focus-visible:ring-2 focus-visible:ring-ring">See them all</button></DialogTrigger><ShortcutList /></Dialog></>}>{(id) => toggle(id, 'shortcuts')}</Row>
+    </Rows>
+  );
+}
+
+export function SpamCheck() {
+  const { toggle } = useChoices();
+  return (
+    <Rows>
+      <Row id="check" name="Check new mail for spam" about="Likely spam goes to Spam and says why. Doubtful mail stays in your inbox with a warning. People you've written to never go to Spam.">{(id) => toggle(id, 'spamCheck')}</Row>
     </Rows>
   );
 }

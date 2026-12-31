@@ -96,14 +96,12 @@ export const messageIds = (header: string | undefined): string[] =>
   (header ?? '').match(/<[^<>\s]+>/g) ?? [];
 
 /**
- * Whether the receiving server found the sender's identity failed its own
- * domain's rules. Only the first header counts: Cloudflare adds that one, and
- * anything below it could have been written by the sender.
+ * What Cloudflare found when it checked who sent an email. Only the first
+ * header counts: Cloudflare adds that one, and anything below it could have
+ * been written by the sender.
  */
-export function failedChecks(firstAuthResults: string | undefined): boolean {
-  if (!firstAuthResults || !/^\s*mx\.cloudflare\.net\s*;/i.test(firstAuthResults)) return false;
-  return /\bdmarc=fail\b/i.test(firstAuthResults);
-}
+export const ownChecks = (firstAuthResults: string | undefined): string =>
+  (/^\s*mx\.cloudflare\.net\s*;/i.test(firstAuthResults ?? '') ? firstAuthResults! : '');
 
 /** All attachments on one email. Cloudflare takes 25 MB, and encoding adds a third. */
 export const MAX_FILES_BYTES = 18_000_000;

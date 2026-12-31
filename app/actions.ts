@@ -12,7 +12,7 @@ import {
   type Change, type ListQuery, changeThreads, deleteThreads, getMessage, isChange, isId, listIds, restoreThreads, runFilterOnAll,
 } from '@/lib/mailbox';
 import {
-  allowSender, blockSender, deleteFilter, deleteLabel, deleteTemplate, getLabels, labelThreads, saveFilter, saveLabel, saveTemplate,
+  allowSender, blockSender, deleteFilter, deleteLabel, deleteTemplate, distrustSenders, getLabels, labelThreads, saveFilter, saveLabel, saveTemplate, trustSenders,
 } from '@/lib/rules';
 import { send } from '@/lib/send';
 import { getSettings, newInboundKey, savePicture, savePrefs, saveSettings } from '@/lib/settings';
@@ -175,6 +175,13 @@ export async function blockSenderAction(address: string, block: boolean) {
   refresh();
 }
 
+/** Mail from them isn't spam, or go back to checking it. */
+export async function trustSenderAction(address: string, trust: boolean) {
+  await requireUser();
+  if (EMAIL_RE.test(address) && address.length <= 320) await (trust ? trustSenders : distrustSenders)([address]);
+  refresh();
+}
+
 /** Adds a template, or changes the one with this ID. */
 export async function saveTemplateAction(id: string | null, name: string, subject: string, html: string): Promise<FormState> {
   await requireUser();
@@ -200,7 +207,7 @@ export async function savePrefsAction(p: Partial<Prefs>): Promise<FormState> {
   if (p.undo !== undefined) next.undo = [0, 5, 10, 20, 30].includes(p.undo) ? p.undo : 10;
   if (p.theme !== undefined) next.theme = p.theme === 'light' || p.theme === 'dark' ? p.theme : 'system';
   if (p.density !== undefined) next.density = p.density === 'compact' ? 'compact' : 'comfortable';
-  for (const key of ['shortcuts', 'replyAll', 'next', 'pictures', 'tabs', 'askedInstall'] as const) if (p[key] !== undefined) next[key] = p[key] === true;
+  for (const key of ['shortcuts', 'replyAll', 'next', 'pictures', 'tabs', 'spamCheck', 'askedInstall'] as const) if (p[key] !== undefined) next[key] = p[key] === true;
   if (p.signatures !== undefined) {
     const { addresses } = await getSettings();
     const all = Object.entries(p.signatures).filter(([a]) => addresses.includes(a)).map(([a, html]) => [a, cleanHtml(String(html))]);

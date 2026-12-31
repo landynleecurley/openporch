@@ -1,5 +1,4 @@
 import type { NextConfig } from 'next';
-import { SESSION } from './lib/brand';
 
 const nextConfig: NextConfig = {
   serverExternalPackages: ['@electric-sql/pglite'],
@@ -14,17 +13,6 @@ const nextConfig: NextConfig = {
   agentRules: false,
   // Nothing here uses the image optimizer, so don't offer it to strangers.
   images: { unoptimized: true },
-  // Signing in leads back to the page someone opened, like a link they saved. The demo has no sign-in.
-  async redirects() {
-    return process.env.DEMO === '1' ? [] : [{
-      source: '/mail/:path+',
-      missing: [{ type: 'cookie', key: SESSION }],
-      // Only when a page is opened, not for what the app asks for in the background.
-      has: [{ type: 'header', key: 'accept', value: '.*text/html.*' }],
-      destination: '/login?next=/mail/:path*',
-      permanent: false,
-    }];
-  },
   async headers() {
     return [
       {

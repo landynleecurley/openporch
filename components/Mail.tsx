@@ -85,6 +85,7 @@ const SAID: Record<Change, [one: string, many: string]> = {
   unmute: ['No longer muted.', 'no longer muted.'],
   snooze: ['Snoozed', 'snoozed'],
 };
+const NOT_SPAM = ["Moved to the inbox. Mail from this sender won't go to Spam.", 'moved to the inbox.'];
 /** After these you're back at the list. */
 const LEAVES: Change[] = ['unread', 'archive', 'inbox', 'spam', 'trash', 'mute', 'snooze'];
 
@@ -123,7 +124,7 @@ export function MailProvider({ children, ...data }: Data & { children: React.Rea
           const next = data.prefs.next && change !== 'unread' ? document.querySelector<HTMLElement>('[data-convo]')?.dataset.next : undefined;
           router.push(next ?? back);
         }
-        const [one, many] = SAID[change];
+        const [one, many] = change === 'inbox' && before[0]?.folder === 'spam' ? NOT_SPAM : SAID[change];
         const until_ = change === 'snooze' && until ? ` until ${longTime(until, myClock())}.` : '';
         const isStar = change === 'star' || change === 'unstar';
         if (n === 0) toast({ text: 'Nothing to change.' });

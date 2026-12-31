@@ -4,7 +4,7 @@ import { useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { ChevronDown, EllipsisVertical, MailMinus, Paperclip, Reply, ReplyAll, ShieldAlert } from 'lucide-react';
 import { blockSenderAction, unsubscribeAction } from '@/app/actions';
-import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
@@ -18,12 +18,13 @@ import { MessageBody } from './MessageBody';
 import { SaveLink } from './SaveLink';
 import { Time } from './Time';
 import { Tool } from './Tool';
+import { Warning } from './Warning';
 
 const list = (s: string) => s.split(/[,\s]+/).filter(Boolean);
 const HEAD = 'grid grid-cols-[2.5rem_minmax(0,1fr)_auto] items-center gap-x-3 text-left text-sm';
 
 /** One email in a conversation. */
-export function Message({ message: m, folded, all, foldable, names, spam, onReply, onSpam }: {
+export function Message({ message: m, folded, all, foldable, names, spam, onReply, onMove }: {
   message: MessageRow;
   /** Whether it starts as one line. */
   folded: boolean;
@@ -35,7 +36,7 @@ export function Message({ message: m, folded, all, foldable, names, spam, onRepl
   onReply: (m: MessageRow, how: 'reply' | 'all' | 'forward') => void;
   /** Whether the conversation is in Spam. */
   spam: boolean;
-  onSpam: () => void;
+  onMove: (to: 'spam' | 'inbox') => void;
 }) {
   const mail = useMail();
   const router = useRouter();
@@ -46,7 +47,7 @@ export function Message({ message: m, folded, all, foldable, names, spam, onRepl
     setFollowed(all);
     if (all) setOpen(all.open);
   }
-  const way = m.suspicious ? null : unsubscribeWay(m.unsubscribe, m.unsubscribeClick);
+  const way = m.suspicious || spam ? null : unsubscribeWay(m.unsubscribe, m.unsubscribeClick);
   const name = m.outgoing ? 'You' : m.fromName || m.fromAddr;
   // Pictures inside the email are already there to see.
   const files = m.attachments.filter((f) => !(f.saved && f.contentId && m.html?.includes(`cid:${f.contentId}`)));
@@ -141,16 +142,7 @@ export function Message({ message: m, folded, all, foldable, names, spam, onRepl
         </div>
       </header>
       <div className="pt-4">
-        {m.suspicious && (
-          <Alert variant="destructive" className="mb-4 border-destructive/40 bg-destructive/5">
-            <ShieldAlert />
-            <AlertTitle>Be careful with this email</AlertTitle>
-            <AlertDescription>
-              <p>It may not really be from {m.fromAddr}. Don&apos;t open links or send any details.</p>
-              {!spam && <Button type="button" variant="outline" size="sm" className="mt-1.5 text-foreground print:hidden" onClick={onSpam}>Report spam</Button>}
-            </AlertDescription>
-          </Alert>
-        )}
+        <Warning message={m} spam={spam} onMove={onMove} />
         {m.undelivered && <Alert variant="destructive" className="mb-4 border-destructive/40 bg-destructive/5"><ShieldAlert /><AlertDescription>This didn&apos;t reach {m.undelivered}.</AlertDescription></Alert>}
         <MessageBody text={m.text} html={m.html} files={m.attachments} suspicious={m.suspicious} spam={spam} />
         <Attachments files={files} subject={m.subject} />

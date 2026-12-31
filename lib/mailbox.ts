@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { cache } from 'react';
 import { query } from './db';
 import { decodeText, previewKind } from './files';
-import { filterSql } from './rules';
+import { distrustSenders, filterSql, trustSenders } from './rules';
 import { namesPlace, parseSearch, searchSql } from './search';
 import { oneLine, splitQuoted } from './text';
 import type { AttachmentRow, Count, Draft, FilterActions, MessageRow, ThreadRow, ThreadState, View } from './types';
@@ -114,7 +114,7 @@ export const DRAFT = `d.id, d.kind, d.thread_id AS "threadId", d.quote_of AS "qu
 const MESSAGE = `id, outgoing, from_name AS "fromName", from_addr AS "fromAddr", reply_to AS "replyTo",
   to_addrs AS "toAddrs", cc_addrs AS "ccAddrs", bcc_addrs AS "bccAddrs", subject, body_text AS text,
   unsubscribe, unsubscribe_click AS "unsubscribeClick", undelivered,
-  body_html AS html, message_id AS "messageId", refs, suspicious,
+  body_html AS html, message_id AS "messageId", refs, suspicious, signs,
   (extract(epoch FROM created_at) * 1000)::float8 AS at`;
 
 /** Once per request: the page and its title both ask. */
@@ -199,6 +199,9 @@ export type NewMessage = {
   messageId: string;
   refs: string[];
   suspicious?: boolean;
+  signs?: string;
+  /** Starts its conversation in Spam. One that joins a conversation stays with it. */
+  spam?: boolean;
   unsubscribe?: string | null;
   /** The sender takes one-click unsubscribing. */
   unsubscribeClick?: boolean;
@@ -236,7 +239,7 @@ export async function saveMessage(m: NewMessage): Promise<{ id: string; threadId
     ? `INSERT INTO threads (id, address, subject, who, snippet, folder, unread, has_sent)
        VALUES (${add(thread, 'uuid')}, ${address}, ${subject}, ${who}, ${snippet},
          CASE WHEN ${out} THEN 'sent'
-              WHEN EXISTS (SELECT 1 FROM spam_senders WHERE address IN (lower(${from}), '@' || split_part(lower(${from}), '@', 2))) THEN 'spam' ELSE 'inbox' END,
+              WHEN ${add(m.spam ?? false, 'boolean')} OR EXISTS (SELECT 1 FROM spam_senders WHERE address IN (lower(${from}), '@' || split_part(lower(${from}), '@', 2))) THEN 'spam' ELSE 'inbox' END,
          NOT ${out}, ${out})
        RETURNING id`
     : // A reply brings an archived, snoozed or deleted conversation back, but not a muted one or spam.
@@ -254,11 +257,11 @@ export async function saveMessage(m: NewMessage): Promise<{ id: string; threadId
       `WITH t AS (${saveThread}),
        m AS (
          INSERT INTO messages (id, thread_id, outgoing, from_name, from_addr, reply_to, to_addrs, cc_addrs, bcc_addrs,
-                               subject, body_text, body_html, message_id, refs, suspicious, unsubscribe, unsubscribe_click,
+                               subject, body_text, body_html, message_id, refs, suspicious, signs, unsubscribe, unsubscribe_click,
                                headers, undelivered)
          SELECT ${add(id, 'uuid')}, t.id, ${out}, ${add(m.fromName)}, ${from}, ${add(m.replyTo ?? null)}, ${add(m.toAddrs)},
                 ${add(m.ccAddrs ?? '')}, ${add(m.bccAddrs ?? '')}, ${subject}, ${add(m.text)}, ${add(m.html ?? null)},
-                ${add(m.messageId)}, ${add(m.refs.join(' '))}, ${add(m.suspicious ?? false, 'boolean')},
+                ${add(m.messageId)}, ${add(m.refs.join(' '))}, ${add(m.suspicious ?? false, 'boolean')}, ${add(m.signs ?? '')},
                 ${add(m.unsubscribe ?? null)}, ${add(m.unsubscribeClick ?? false, 'boolean')},
                 ${add(m.headers ?? null)}, ${add(m.undelivered ?? '')}
          FROM t RETURNING id
@@ -294,18 +297,18 @@ const CHANGES = {
 export type Change = keyof typeof CHANGES;
 export const isChange = (c: unknown): c is Change => typeof c === 'string' && Object.hasOwn(CHANGES, c);
 
+const sendersOf = async (ids: string[]) => (await query<{ address: string }>(
+  'SELECT DISTINCT lower(from_addr) AS address FROM messages WHERE thread_id = ANY($1::uuid[]) AND NOT outgoing', [ids],
+)).map((r) => r.address);
+
 /** Remembers who sent these conversations, so their next email goes straight to spam. */
-const rememberSpam = (ids: string[], ours: string[]) =>
-  query(
-    `INSERT INTO spam_senders SELECT DISTINCT lower(from_addr) FROM messages
-     WHERE thread_id = ANY($1::uuid[]) AND NOT outgoing AND NOT lower(from_addr) = ANY($2::text[]) ON CONFLICT DO NOTHING`,
-    [ids, ours],
-  );
-const forgetSpam = (ids: string[]) =>
-  query(
-    `DELETE FROM spam_senders WHERE address IN (SELECT lower(from_addr) FROM messages WHERE thread_id = ANY($1::uuid[]))`,
-    [ids],
-  );
+async function rememberSpam(ids: string[], ours: string[]): Promise<void> {
+  const senders = (await sendersOf(ids)).filter((a) => !ours.includes(a));
+  await query('INSERT INTO spam_senders SELECT unnest($1::text[]) ON CONFLICT DO NOTHING', [senders]);
+  await distrustSenders(senders);
+}
+const forgetSpam = async (ids: string[]) =>
+  query('DELETE FROM spam_senders WHERE address = ANY($1::text[])', [await sendersOf(ids)]);
 
 /** Returns how they were, for undoing. `until` is when a snooze ends. */
 export async function changeThreads(ids: string[], change: Change, { until = 0, ours = [] as string[] } = {}): Promise<ThreadState[]> {
@@ -317,7 +320,11 @@ export async function changeThreads(ids: string[], change: Change, { until = 0, 
   );
   if (change === 'spam') await rememberSpam(ids, ours);
   const wereSpam = before.filter((t) => t.folder === 'spam').map((t) => t.id);
-  if (change === 'inbox' && wereSpam.length > 0) await forgetSpam(wereSpam);
+  if (change === 'inbox' && wereSpam.length > 0) {
+    await forgetSpam(wereSpam);
+    // Mail that says it's from you keeps its warning.
+    await trustSenders((await sendersOf(wereSpam)).filter((a) => !ours.includes(a)));
+  }
   return before;
 }
 
@@ -337,6 +344,9 @@ export async function restoreThreads(states: ThreadState[]): Promise<void> {
   );
   const undone = were.filter((t) => t.folder === 'spam' && states.find((s) => s.id === t.id)?.folder !== 'spam');
   if (undone.length > 0) await forgetSpam(undone.map((t) => t.id));
+  // It was spam after all.
+  const again = were.filter((t) => t.folder !== 'spam' && states.find((s) => s.id === t.id)?.folder === 'spam');
+  if (again.length > 0) await distrustSenders(await sendersOf(again.map((t) => t.id)));
 }
 
 /** For good. Only from the trash or spam. */

@@ -6,21 +6,19 @@ import { type FormState, signInAction } from '@/app/actions';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Field, FieldGroup, FieldLabel } from '@/components/ui/field';
-import { pageBefore } from '@/lib/links';
 import { saveZone } from './Clock';
 import { CodeInput } from './CodeInput';
 import { PasswordInput } from './PasswordInput';
 // Android may offer to install the app while you're still here.
 import './install';
 
-export function LoginForm({ askCode }: { askCode: boolean }) {
+export function LoginForm({ askCode, to }: { askCode: boolean; to: string }) {
   const form = useRef<HTMLFormElement>(null);
   const passwordBox = useRef<HTMLInputElement>(null);
   const busy = useRef(false);
   const [password, setPassword] = useState('');
   const [code, setCode] = useState('');
   const [state, action, pending] = useActionState(async (before: FormState, data: FormData) => {
-    data.set('to', pageBefore(location.search));
     const result = await signInAction(before, data).finally(() => { busy.current = false; });
     // The password may be right, so it stays. A code only works for a moment.
     setCode('');
@@ -38,6 +36,7 @@ export function LoginForm({ askCode }: { askCode: boolean }) {
       if (busy.current) e.preventDefault();
       busy.current = true;
     }}>
+      <input type="hidden" name="to" value={to} />
       <FieldGroup className="gap-5">
         {wrong && <Alert variant="destructive" className="border-destructive/30 bg-destructive/5"><CircleAlert /><AlertDescription>{state.error}</AlertDescription></Alert>}
         <Field data-invalid={wrong || undefined}>

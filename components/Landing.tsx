@@ -25,7 +25,7 @@ const EVERY_DAY: Feature[] = [
 ];
 const PRIVATE: Feature[] = [
   { title: 'Your mail sits in your own database', text: 'Cloudflare hands each email to your copy of the app, and the app saves it in your database. There is no OpenPorch company in between.', art: <DatabaseScene /> },
-  { title: "Spam can't tell when you open it", text: 'Pictures show by themselves in the mail you want. In spam and suspicious emails they stay hidden, and one switch hides them everywhere.', art: <PicturesScene /> },
+  { title: "Spam can't tell when you open it", text: 'Likely spam goes to its own folder and says why. Pictures stay hidden there, and in anything suspicious, so the sender never learns that you looked.', art: <PicturesScene /> },
   { title: 'A password and a code to get in', text: 'On the internet, signing in always takes both. After eight wrong tries, the door stays shut for 15 minutes.', art: <DoorScene /> },
   { title: 'A second copy somewhere else', text: 'Every email that arrives also goes to a backup mailbox you choose. If the app is ever down, you still have it.', art: <BackupScene /> },
 ];

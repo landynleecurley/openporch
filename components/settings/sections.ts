@@ -37,7 +37,9 @@ export const GROUPS: { name: string; sections: SettingsSection[] }[] = [
   { name: 'Sorting', sections: [
     { slug: 'labels', name: 'Labels', icon: Tag, about: 'Put them on conversations to find them again.', items: [['Labels', 'labels', 'folders tags categories colors']] },
     { slug: 'filters', name: 'Filters', icon: Filter, about: 'Do something to every new email that matches a search.', items: [['Filters', 'filters', 'rules sort automatic']] },
-    { slug: 'blocked', name: 'Blocked senders', icon: Ban, about: 'Their new mail goes to Spam.', items: [['Blocked senders', 'blocked', 'spam junk block domain']] },
+    { slug: 'blocked', name: 'Spam and blocking', icon: Ban, about: 'What goes to Spam, and what never does.', items: [
+      ['Check new mail for spam', 'check', 'junk phishing scam fake suspicious detection'], ['Blocked senders', 'blocked', 'junk block domain allow allowed safe never spam'],
+    ] },
   ] },
   { name: 'Your copy', sections: [
     { slug: 'domain', name: 'Domains and sending', icon: Globe, about: 'How your mail gets in and out.', items: [

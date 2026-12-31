@@ -24,6 +24,7 @@ Open http://localhost:3006. The demo uses made-up mail, needs no sign-in and sen
 A full mail app, with keyboard shortcuts for most of it (press `?`).
 
 - **Reading:** conversations, stars, labels, archive, snooze, mute, spam, trash, a Newsletters tab, and one-click unsubscribe. Pictures show by themselves, except in spam and suspicious emails, and ones too small to see, which only track you, are left out.
+- **Spam:** new mail is checked for signs such as a faked sender, a page in someone's file storage or a well-known name from the wrong address. Several of them together send it to Spam, and it says why. Doubtful mail stays in the inbox with a warning. People you've written to never go to Spam, and you can turn the check off. It knows English wording best and won't catch everything.
 - **Finding:** search words, such as `from:ann has:attachment before:2026/01/31`, or a form that writes them for you. Filters use the same words to label, archive, star or delete new mail.
 - **Writing:** formatting, pictures, attachments, drafts that save themselves, signatures, templates, undo send, scheduled send and vacation replies.
 - **Several addresses:** see them together, or one at a time. `/mail/inbox` is everything, and `/mail/u/0/inbox` is your first address.

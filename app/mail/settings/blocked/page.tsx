@@ -1,12 +1,14 @@
 import type { Metadata } from 'next';
 import { Blocked } from '@/components/settings/Blocked';
+import { SpamCheck } from '@/components/settings/Choices';
 import { SettingsPage } from '@/components/settings/Page';
 import { requireUser } from '@/lib/auth';
-import { getSpamSenders } from '@/lib/rules';
+import { getGoodSenders, getSpamSenders } from '@/lib/rules';
 
-export const metadata: Metadata = { title: 'Blocked senders' };
+export const metadata: Metadata = { title: 'Spam and blocking' };
 
 export default async function BlockedPage() {
   await requireUser();
-  return <SettingsPage slug="blocked"><Blocked blocked={await getSpamSenders()} /></SettingsPage>;
+  const [blocked, allowed] = await Promise.all([getSpamSenders(), getGoodSenders()]);
+  return <SettingsPage slug="blocked"><SpamCheck /><Blocked blocked={blocked} allowed={allowed} /></SettingsPage>;
 }

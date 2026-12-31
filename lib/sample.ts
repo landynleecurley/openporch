@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
-import { DOCX, PPTX, XLSX } from './sample-files';
+import { DOCX, PPTX, XLSX } from './sample-files.ts';
+import type { Sign } from './spam.ts';
 
 /** Made-up mail for the demo. */
 type Sample = {
@@ -16,6 +17,8 @@ type Sample = {
   unread?: boolean;
   starred?: boolean;
   suspicious?: boolean;
+  /** What lib/spam.ts would say about it. */
+  signs?: Sign[];
   /** Oldest first; `me` marks our replies. */
   messages: { me?: boolean; text: string; html?: string; files?: [name: string, type: string, content: string | { base64: string }][] }[];
 };
@@ -53,7 +56,7 @@ const SAMPLES: Sample[] = [
     }],
   },
   {
-    who: ['Account Security', 'alert@example-secure.test'], to: 1, subject: 'Your mailbox will be closed today', hoursAgo: 27, suspicious: true,
+    who: ['Account Security', 'alert@example-secure.test'], to: 1, subject: 'Your mailbox will be closed today', hoursAgo: 27, suspicious: true, signs: ['forged', 'account', 'first', 'hurry', 'stranger'],
     messages: [{ text: 'Dear user,\n\nYour mailbox is full and will be closed today. Confirm your password to keep it.\n\nSupport team' }],
   },
   {
@@ -80,10 +83,10 @@ const SAMPLES: Sample[] = [
     messages: [{ text: "Hi Sam,\n\nThe photographer needs until Monday. I'll send the new shop photos then.\n\nTomás" }],
   },
   {
-    who: ['Lucky Prize Center', 'winner@prize.example'], to: 1, subject: 'You have been selected!!!', hoursAgo: 30, unread: true, folder: 'spam',
+    who: ['Lucky Prize Center', 'winner@prize.example'], to: 1, subject: 'You have been selected!!!', hoursAgo: 30, unread: true, folder: 'spam', suspicious: true, signs: ['same', 'prize', 'first', 'hurry', 'shouting', 'list'],
     messages: [{
-      text: 'Congratulations! Reply within 24 hours to claim your prize.',
-      html: '<div style="font-family:Arial;text-align:center"><img src="https://prize.example/winner.png" width="480" alt="You won!"><h2 style="color:#b3261e">Congratulations!</h2><p>Reply within 24 hours to claim your prize.</p></div>',
+      text: 'Congratulations! Claim your prize within 24 hours.\n\nPrivacy | Terms | Unsubscribe',
+      html: '<div style="font-family:Arial;text-align:center"><img src="https://prize.example/winner.png" width="480" alt="You won!"><h2 style="color:#b3261e">Congratulations!</h2><p>Claim your prize within 24 hours.</p><p><a href="https://claims.example/win" style="background:#b3261e;color:#fff;padding:10px 18px">Claim my prize</a></p><p style="font-size:12px"><a href="https://claims.example/win">Privacy</a> | <a href="https://claims.example/win">Terms</a> | <a href="https://claims.example/win">Unsubscribe</a></p></div>',
     }],
   },
   {
@@ -117,9 +120,9 @@ export const SAMPLE_SQL = LABELS.map(([name, color], i) => `INSERT INTO labels (
       const data = typeof content === 'string' ? `convert_to(${q(content)}, 'UTF8')` : `decode('${content.base64}', 'base64')`;
       return `INSERT INTO attachments (message_id, name, type, size, data) VALUES ('${id}', ${q(name)}, ${q(type)}, octet_length(${data}), ${data});`;
     }).join('\n');
-    return `INSERT INTO messages (id, thread_id, outgoing, from_name, from_addr, to_addrs, subject, body_text, body_html, message_id, suspicious, unsubscribe, unsubscribe_click, created_at)
+    return `INSERT INTO messages (id, thread_id, outgoing, from_name, from_addr, to_addrs, subject, body_text, body_html, message_id, suspicious, signs, unsubscribe, unsubscribe_click, created_at)
       VALUES ('${id}', '${thread}', ${!!m.me}, ${q(m.me ? '' : s.who[0])}, ${q(m.me ? address : s.who[1])}, ${q(m.me ? s.who[1] : address)},
-        ${q(s.subject)}, ${q(m.text)}, ${q(m.html ?? null)}, '<${id}@demo>', ${!!s.suspicious}, ${q(s.list ? `<https://${s.who[1].split('@')[1]}/unsubscribe>` : null)}, ${!!s.list}, ${at}); ${files}`;
+        ${q(s.subject)}, ${q(m.text)}, ${q(m.html ?? null)}, '<${id}@demo>', ${!!s.suspicious}, ${q((s.signs ?? []).join(' '))}, ${q(s.list ? `<https://${s.who[1].split('@')[1]}/unsubscribe>` : null)}, ${!!s.list}, ${at}); ${files}`;
   });
   return `INSERT INTO threads (id, address, subject, who, snippet, folder, unread, starred, has_sent, snoozed_until, last_at)
     VALUES ('${thread}', '${address}', ${q(s.subject)}, ${q(folder === 'sent' ? s.who[1] : s.who[0])}, ${q(last.text.replace(/\s+/g, ' ').slice(0, 160))},

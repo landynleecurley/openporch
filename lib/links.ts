@@ -76,17 +76,10 @@ export function readPlace(parts: string[]): Place | null {
   return rest.length > 0 ? null : place;
 }
 
-/** The page asked for before signing in. next.config.ts puts it in the sign-in page's address: "?p=2&next=/mail/inbox". */
-export function pageBefore(query: string): string {
-  const parts = query.replace(/^\?/, '').split('&').filter(Boolean);
-  const [next, rest] = [true, false].map((is) => parts.filter((part) => part.startsWith('next=') === is).join('&'));
-  return mailPath(next.slice(5) + (rest && `?${rest}`));
-}
-
 /** Where to go after signing in: the page someone asked for, as long as it's one of the mail screens. */
 export function mailPath(wanted: unknown): string {
   try {
-    const { origin, pathname, search } = new URL(String(wanted), 'http://here');
+    const { origin, pathname, search } = new URL(typeof wanted === 'string' ? wanted : '', 'http://here');
     return origin === 'http://here' && pathname.startsWith('/mail/') ? pathname + search : '/mail/inbox';
   } catch {
     return '/mail/inbox';

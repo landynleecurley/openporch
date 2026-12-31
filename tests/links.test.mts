@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { test } from 'node:test';
-import { type Place, fromCode, mailPath, pageBefore, placeLink, readPlace, toCode } from '../lib/links.ts';
+import { type Place, fromCode, mailPath, placeLink, readPlace, toCode } from '../lib/links.ts';
 
 const read = (link: string) => readPlace(link.split('/').slice(2));
 
@@ -46,14 +46,6 @@ test('wrong links', () => {
 
 test('signing in only leads to a mail screen', () => {
   for (const good of ['/mail/inbox', '/mail/label/A%26B', '/mail/search/from%3Aann+invoice?p=2', '/mail/compose?to=ann@example.com']) assert.equal(mailPath(good), good);
-  for (const bad of [undefined, null, '', '/', '/mail', '/setup', '/mailbox', 'https://evil.test/mail', '//evil.test/mail', '/\\evil.test/mail', '/mail/../..//evil.test', '/mail/..//evil.test', 'javascript:alert(1)', 'http://['])
+  for (const bad of [undefined, null, ['/mail/sent', '//evil.test'], '', '/', '/mail', '/setup', '/mailbox', 'https://evil.test/mail', '//evil.test/mail', '/\\evil.test/mail', '/mail/../..//evil.test', '/mail/..//evil.test', 'javascript:alert(1)', 'http://['])
     assert.equal(mailPath(bad), '/mail/inbox', String(bad));
-});
-
-test('the page asked for comes back exactly', () => {
-  assert.equal(pageBefore(''), '/mail/inbox');
-  assert.equal(pageBefore('?next=/mail/search/after%3A2026%2F12%2F01+50%2525'), '/mail/search/after%3A2026%2F12%2F01+50%2525');
-  assert.equal(pageBefore('?p=2&tab=lists&next=/mail/inbox'), '/mail/inbox?p=2&tab=lists');
-  assert.equal(pageBefore('?to=ann%40example.com&subject=a%26b&next=/mail/compose'), '/mail/compose?to=ann%40example.com&subject=a%26b');
-  assert.equal(pageBefore('?next=//evil.test/mail'), '/mail/inbox');
 });

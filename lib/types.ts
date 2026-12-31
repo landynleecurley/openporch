@@ -55,7 +55,10 @@ export type MessageRow = {
   html: string | null;
   messageId: string;
   refs: string;
+  /** Shown with a warning, whatever folder it's in. */
   suspicious: boolean;
+  /** Why it looks like spam. `explain` in lib/spam.ts puts them into words. */
+  signs: string;
   /** The sender's List-Unsubscribe header, when there is one, and whether one click is enough. */
   unsubscribe: string | null;
   unsubscribeClick: boolean;
@@ -131,6 +134,8 @@ export type Prefs = {
   tabs: boolean;
   /** Whether pictures in emails load without asking. Never in spam or suspicious emails. */
   pictures: boolean;
+  /** Look for signs of spam in new mail. */
+  spamCheck: boolean;
   /** Whether a phone has offered to install the app. It does so once. */
   askedInstall: boolean;
   signatures: Record<string, string>;

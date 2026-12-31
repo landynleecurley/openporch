@@ -5,8 +5,10 @@ import { answerWhileAway } from '@/lib/automatic';
 import { mailChanged } from '@/lib/changes';
 import { getThread, runFilters, saveMessage } from '@/lib/mailbox';
 import { DEMO } from '@/lib/config';
+import { howKnown } from '@/lib/rules';
 import { fromCloudflare, getSettings } from '@/lib/settings';
-import { EMAIL_RE, clean, failedChecks, htmlToText, isAutomatic, messageIds, oneLine } from '@/lib/text';
+import { judge } from '@/lib/spam';
+import { EMAIL_RE, clean, htmlToText, ownChecks, isAutomatic, messageIds, oneLine } from '@/lib/text';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 30;
@@ -52,25 +54,39 @@ export async function POST(request: Request) {
   const replyTo = clean(email.replyTo?.[0]?.address);
 
   const address = settings.addresses.includes(sentTo) ? sentTo : (settings.addresses[0] ?? sentTo);
-  const suspicious = failedChecks(header('authentication-results'));
   const messageId = clean(email.messageId) || `<${createHash('sha256').update(raw).digest('hex')}@no-id>`;
   const refs = [...new Set([...messageIds(email.references), ...messageIds(email.inReplyTo)])].slice(-50);
+
+  const fromAddr = from.slice(0, 320) || 'unknown sender';
+  const fromName = oneLine(clean(email.from?.name)).slice(0, 200);
+  const otherReply = EMAIL_RE.test(replyTo) && replyTo.toLowerCase() !== from.toLowerCase() ? replyTo : null;
+  const subject = oneLine(clean(email.subject)).slice(0, 500);
+  const { verdict, signs } = judge({
+    fromName, fromAddr, replyTo: otherReply, subject, text, html, ours: settings.addresses,
+    files: email.attachments.map((a) => clean(a.filename)), listed: !!header('list-unsubscribe'),
+    checks: ownChecks(header('authentication-results')), score: Number(header('x-cf-spamh-score')) || 0,
+    // Pretending to be you is a common trick, so your own name earns no trust.
+    knows: settings.addresses.includes(fromAddr.toLowerCase()) ? 'seen' : await howKnown(fromAddr, refs),
+  }, settings.prefs.spamCheck);
+  const suspicious = verdict !== 'fine';
 
   const saved = await saveMessage({
     outgoing: false,
     address,
-    fromName: oneLine(clean(email.from?.name)).slice(0, 200),
-    fromAddr: from.slice(0, 320) || 'unknown sender',
-    replyTo: EMAIL_RE.test(replyTo) && replyTo.toLowerCase() !== from.toLowerCase() ? replyTo : null,
+    fromName,
+    fromAddr,
+    replyTo: otherReply,
     toAddrs: list(email.to) || sentTo,
     ccAddrs: list(email.cc),
-    subject: oneLine(clean(email.subject)).slice(0, 500),
+    subject,
     text,
     html,
     // The same email delivered twice is saved once.
     messageId,
     refs,
     suspicious,
+    signs: signs.join(' '),
+    spam: verdict === 'spam',
     unsubscribe: header('list-unsubscribe')?.slice(0, 2000) || null,
     unsubscribeClick: /^\s*List-Unsubscribe=One-Click\s*$/i.test(header('list-unsubscribe-post') ?? ''),
     headers: headersOf(raw),

@@ -21,7 +21,7 @@ const STYLES = /^(color|background-color|font-weight|font-style|font-size|text-d
 export const escapeHtml = (s: string) =>
   s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
-const decode = (s: string) =>
+export const decode = (s: string) =>
   s.replace(/&(?:#(\d{1,7})|#x([\da-f]{1,6})|(amp|lt|gt|quot|colon|tab|newline));?/gi, (_, dec, hex, name) => {
     if (name) return { amp: '&', lt: '<', gt: '>', quot: '"', colon: ':', tab: '\t', newline: '\n' }[String(name).toLowerCase()] ?? '';
     const code = dec ? Number(dec) : Number.parseInt(hex, 16);

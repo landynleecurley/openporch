@@ -33,17 +33,17 @@ export function MessageBody({ text, html, files, suspicious, spam }: {
 }) {
   const mail = useMail();
 
-  /** Email links open a new email here, and links in a suspicious email ask first. */
+  /** Email links open a new email here, and links in spam and suspicious emails ask first. */
   const follow = (e: Pick<Event, 'preventDefault'>, a: HTMLAnchorElement) => {
     const to = parseMailto(a.href);
     if (to) {
       e.preventDefault();
       const { body, ...rest } = to;
       mail.write({ ...rest, ...(body && { html: textToHtml(body) }) });
-    } else if (suspicious) {
+    } else if (suspicious || spam) {
       e.preventDefault();
       const { href, host } = a;
-      void mail.confirm({ title: 'Open this link?', text: `It goes to ${host || href.slice(0, 80)}. This email may not be from who it says.`, yes: 'Open it', bad: true })
+      void mail.confirm({ title: 'Open this link?', text: `It goes to ${host || href.slice(0, 80)}. Only open it if you trust this email.`, yes: 'Open it', bad: true })
         .then((yes) => { if (yes) window.open(href, '_blank', 'noopener,noreferrer'); });
     }
   };

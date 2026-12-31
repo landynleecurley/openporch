@@ -8,13 +8,16 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { getOwner, isSignedIn } from '@/lib/auth';
 import { DEMO, installable } from '@/lib/config';
 import { hasDatabase } from '@/lib/db';
+import { mailPath } from '@/lib/links';
 import { getSettings } from '@/lib/settings';
 
 export const metadata: Metadata = { title: 'Sign in', ...installable };
 
-export default async function LoginPage() {
+export default async function LoginPage({ searchParams }: PageProps<'/login'>) {
   if (!hasDatabase()) redirect('/setup');
-  if (await isSignedIn()) redirect('/mail/inbox');
+  // The page they opened, which proxy.ts puts in the address.
+  const to = mailPath((await searchParams).next);
+  if (await isSignedIn()) redirect(to);
   if (DEMO) redirect('/demo');
   const owner = await getOwner();
   if (!owner) redirect('/setup');
@@ -28,7 +31,7 @@ export default async function LoginPage() {
       <Card className="w-full max-w-100 gap-5 sm:py-8">
         <CardHeader className="sm:px-8"><CardTitle><h1 className="text-xl tracking-tight">Sign in to your mail</h1></CardTitle></CardHeader>
         <CardContent className="grid gap-5 sm:px-8">
-          <LoginForm askCode={!!owner.secret || owner.made === 'setup' || !!process.env.VERCEL} />
+          <LoginForm askCode={!!owner.secret || owner.made === 'setup' || !!process.env.VERCEL} to={to} />
           <LoginHelp vercel={!!process.env.VERCEL} />
         </CardContent>
       </Card>

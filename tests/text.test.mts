@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { checkPassword, checkTotp, hashPassword, newTotpSecret, totp } from '../lib/credentials.ts';
-import { deviceName, failedChecks, findLinks, htmlToText, initials, isAutomatic, pictureType, messageIds, parseMailto, parseRecipients, readSender, replySubject, shortAddress, splitQuoted, unsubscribeWay } from '../lib/text.ts';
+import { deviceName, findLinks, htmlToText, initials, isAutomatic, pictureType, messageIds, ownChecks, parseMailto, parseRecipients, readSender, replySubject, shortAddress, splitQuoted, unsubscribeWay } from '../lib/text.ts';
 
 test('addresses are shortened unless two domains share the name', () => {
   const all = ['hello@one.com', 'hello@two.com', 'sales@one.com'];
@@ -59,9 +59,9 @@ test('html becomes readable text', () => {
 test('headers', () => {
   assert.deepEqual(messageIds('<a@x> <b@y>'), ['<a@x>', '<b@y>']);
   assert.equal(replySubject('RE: Hi'), 'RE: Hi');
-  assert.ok(failedChecks('mx.cloudflare.net; dkim=none; dmarc=fail header.from=x.co'));
-  assert.ok(!failedChecks('mx.cloudflare.net; dmarc=pass'));
-  assert.ok(!failedChecks('evil.example; dmarc=fail'));
+  assert.equal(ownChecks('mx.cloudflare.net; dmarc=pass'), 'mx.cloudflare.net; dmarc=pass');
+  assert.equal(ownChecks('evil.example; dmarc=pass'), '');
+  assert.equal(ownChecks(undefined), '');
 });
 
 test('unsubscribing', () => {

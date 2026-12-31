@@ -134,7 +134,7 @@ export function Conversation({ thread, messages, draft, back, newer, older }: {
               }
               return (
                 <Message key={m.id} message={m} folded={!starts(i)} all={all} foldable={messages.length > 1} names={names}
-                  onReply={(...args) => void reply(...args)} spam={thread.folder === 'spam'} onSpam={() => mail.act([thread.id], 'spam')} />
+                  onReply={(...args) => void reply(...args)} spam={thread.folder === 'spam'} onMove={(to) => mail.act([thread.id], to)} />
               );
             })}
           </ol>
