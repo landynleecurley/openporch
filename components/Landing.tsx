@@ -67,8 +67,8 @@ function Section({ title, text, items, flip }: { title: string; text?: string; i
   );
 }
 
-/** What OpenPorch is, for people who aren't signed in. `demo` is the address of the copy they can try. */
-export function Landing({ demo }: { demo: string }) {
+/** What OpenPorch is, for people who aren't signed in. `demo` is the address of the copy they can try, `signIn` of the sign-in page. */
+export function Landing({ demo, signIn = '/login' }: { demo: string; signIn?: string }) {
   const tryIt = (className?: string) => <Button asChild className={cn('rounded-full', className)}><a href={demo}>Try the demo</a></Button>;
   return (
     // Always light, also on devices set to dark.
@@ -78,7 +78,7 @@ export function Landing({ demo }: { demo: string }) {
           <Link href="/" className="mr-auto shrink-0 rounded-md outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"><Logo own={null} size={26} /></Link>
           <Button asChild variant="ghost" className="rounded-full text-primary max-md:hidden"><a href={GUIDE} {...out}>Setup guide</a></Button>
           <Button asChild variant="ghost" className="rounded-full text-primary max-md:hidden"><a href={SOURCE_URL} {...out}>GitHub</a></Button>
-          <Button asChild variant="outline" className="rounded-full px-3 text-primary max-[374px]:hidden sm:px-4"><Link href="/login" prefetch={false}>Sign in</Link></Button>
+          <Button asChild variant="outline" className="rounded-full px-3 text-primary max-[374px]:hidden sm:px-4"><Link href={signIn} prefetch={false}>Sign in</Link></Button>
           {tryIt('px-3.5 sm:px-4')}
         </div>
       </header>
@@ -168,7 +168,7 @@ export function Landing({ demo }: { demo: string }) {
         <div className={cn(wrap, 'flex flex-wrap items-center gap-x-6 gap-y-3 py-8 text-sm')}>
           <span className="mr-auto max-sm:w-full"><Logo own={null} size={22} /></span>
           {[['Code', SOURCE_URL], ['Setup guide', GUIDE], ['License', `${SOURCE_URL}/blob/main/LICENSE`]].map(([name, href]) => <a key={name} href={href} {...out} className="py-1 hover:underline">{name}</a>)}
-          <Link href="/login" prefetch={false} className="py-1 hover:underline">Sign in</Link>
+          <Link href={signIn} prefetch={false} className="py-1 hover:underline">Sign in</Link>
         </div>
       </footer>
     </div>

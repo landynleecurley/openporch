@@ -106,6 +106,8 @@ Your copy can show visitors a landing page and a demo. Without one, its front pa
 1. Deploy this repo again with `DEMO=1` and an empty Neon database in `DEMO_DATABASE_URL`. Give it none of your other settings.
 2. In your own copy, set `DEMO_URL` to its address. The front page then shows what OpenPorch is, and links to the demo, as does the sign-in page. Once you're signed in, it still opens your mail.
 
+To give out the demo's address instead, set `OWNER_URL` on the demo to your own copy's address. The demo's front page then shows what OpenPorch is, and **Sign in** there leads to your mail.
+
 Every visitor gets a mailbox of their own, which is deleted after a day.
 
 ## Limits
