@@ -149,6 +149,22 @@ export const SCHEMA = [
     data        bytea NOT NULL
   )`,
   `CREATE INDEX IF NOT EXISTS draft_files_draft ON draft_files (draft_id)`,
+  // Other ways to sign in. The public key is no secret: only your device has the other half.
+  `CREATE TABLE IF NOT EXISTS passkeys (
+    id          text PRIMARY KEY,
+    public_key  text NOT NULL,
+    counter     bigint NOT NULL,
+    origin      text NOT NULL,
+    name        text NOT NULL,
+    created_at  timestamptz NOT NULL DEFAULT now(),
+    used_at     timestamptz
+  )`,
+  // What a device was asked to sign, for a few minutes.
+  `CREATE TABLE IF NOT EXISTS passkey_challenges (
+    challenge   text PRIMARY KEY,
+    session     text NOT NULL,
+    expires_at  timestamptz NOT NULL
+  )`,
   `CREATE TABLE IF NOT EXISTS vacation_replies (
     address  text PRIMARY KEY,
     sent_at  timestamptz NOT NULL DEFAULT now()

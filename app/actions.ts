@@ -1,5 +1,6 @@
 'use server';
 
+import type { AuthenticationResponseJSON } from '@simplewebauthn/server';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { requireUser, signIn, signOut } from '@/lib/auth';
@@ -14,6 +15,7 @@ import {
 import {
   allowSender, blockSender, deleteFilter, deleteLabel, deleteTemplate, distrustSenders, getLabels, labelThreads, saveFilter, saveLabel, saveTemplate, trustSenders,
 } from '@/lib/rules';
+import { askForPasskey, signInWithPasskey } from '@/lib/passkeys';
 import { send } from '@/lib/send';
 import { getSettings, newInboundKey, savePicture, savePrefs, saveSettings } from '@/lib/settings';
 import { EMAIL_RE, MAX_PICTURE_BYTES, clean, pictureType, oneLine, parseMailto, parseRecipients, readSender, unsubscribeWay } from '@/lib/text';
@@ -28,6 +30,16 @@ export async function signInAction(_: FormState, form: FormData): Promise<FormSt
   );
   if (error) return { error };
   redirect(mailPath(form.get('to')));
+}
+
+export async function askForPasskeyAction() {
+  return askForPasskey();
+}
+
+export async function passkeySignInAction(answer: AuthenticationResponseJSON, to: string): Promise<{ error: string }> {
+  const error = await signInWithPasskey(answer);
+  if (error) return { error };
+  redirect(mailPath(to));
 }
 
 export async function signOutAction() {

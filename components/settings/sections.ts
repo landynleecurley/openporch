@@ -13,7 +13,7 @@ export const GROUPS: { name: string; sections: SettingsSection[] }[] = [
       ['Photo', 'photo', 'avatar profile picture image'], ['Your name', 'name', 'display sender from'], ['Addresses', 'addresses', 'alias account email default'],
     ] },
     { slug: 'security', name: 'Password and security', icon: ShieldCheck, about: 'How you sign in, and where.', items: [
-      ['Password', 'password', 'change login'], ['Authenticator app', 'authenticator', '2fa two-factor two-step code totp verification'], ['Signed-in devices', 'devices', 'sessions sign out log out phone computer'],
+      ['Password', 'password', 'change login'], ['Authenticator app', 'authenticator', '2fa two-factor two-step code totp verification'], ['Passkeys', 'passkeys', 'fingerprint face touch id security key biometric passwordless webauthn'], ['Signed-in devices', 'devices', 'sessions sign out log out phone computer'],
     ] },
   ] },
   { name: 'Mail', sections: [

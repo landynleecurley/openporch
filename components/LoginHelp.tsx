@@ -11,6 +11,10 @@ export function LoginHelp({ vercel }: { vercel: boolean }) {
       <DialogContent className="max-h-[calc(100dvh-2rem)] gap-6 overflow-y-auto text-sm/relaxed sm:max-w-lg">
         <DialogHeader><DialogTitle>Getting back in</DialogTitle><DialogDescription>Only the owner of this mailbox can do this.</DialogDescription></DialogHeader>
         <section className="grid gap-1.5">
+          <h3 className="font-medium">Your passkey doesn&apos;t work</h3>
+          <p className="text-muted-foreground">It only works where it&apos;s saved: on one device, or on every device that shares your password manager. Sign in with your password and code instead, then add a passkey for this device in Settings.</p>
+        </section>
+        <section className="grid gap-1.5">
           <h3 className="font-medium">Your code isn&apos;t accepted</h3>
           <p className="text-muted-foreground">Wait for the next one, and check that your phone sets its clock by itself. Codes stop working when it runs ahead or behind.</p>
         </section>

@@ -70,6 +70,7 @@ test('settings are found by what people call them', () => {
   const first = (typed: string) => findSettings(typed)[0]?.href;
   assert.equal(first('dark mode'), '/mail/settings/appearance#theme');
   assert.equal(first('2FA'), '/mail/settings/security#authenticator');
+  assert.equal(first('fingerprint'), '/mail/settings/security#passkeys');
   assert.equal(first('out of office'), '/mail/settings/vacation#vacation');
   assert.equal(first('backup'), '/mail/settings/data#export');
   assert.equal(first('Filters'), '/mail/settings/filters#filters');

@@ -18,19 +18,19 @@ import { OWNED, Section } from '../Section';
 import { Time } from '../Time';
 import { useSave } from './Save';
 
-const BOX = 'max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-lg';
+export const BOX = 'max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-lg';
 
 /** What you signed in with, once more, so nobody can change it on a device you left open. */
-function Known({ code }: { code: string }) {
+export function Known({ password = 'Your password', code }: { password?: string; code?: string }) {
   return (
     <>
-      <Field><FieldLabel htmlFor="now-password">Your password now</FieldLabel><PasswordInput id="now-password" name="password" autoComplete="current-password" /></Field>
-      <Field><FieldLabel htmlFor="now-code">{code}</FieldLabel><CodeInput id="now-code" name="code" /></Field>
+      <Field><FieldLabel htmlFor="now-password">{password}</FieldLabel><PasswordInput id="now-password" name="password" autoComplete="current-password" /></Field>
+      {code && <Field><FieldLabel htmlFor="now-code">{code}</FieldLabel><CodeInput id="now-code" name="code" /></Field>}
     </>
   );
 }
 
-function Form({ action, done, yes, onDone, children }: { action: (form: FormData) => Promise<FormState>; done: string; yes: string; onDone: () => void; children: React.ReactNode }) {
+export function Form({ action, done, yes, busy = 'Saving…', onDone, children }: { action: (form: FormData) => Promise<FormState>; done: string; yes: string; busy?: string; onDone: () => void; children: React.ReactNode }) {
   const { save, pending, error } = useSave();
   return (
     <form onSubmit={(e) => {
@@ -41,7 +41,7 @@ function Form({ action, done, yes, onDone, children }: { action: (form: FormData
       <FieldGroup className="gap-5">
         {children}
         {error && !pending && <FieldError>{error}</FieldError>}
-        <DialogFooter><Button type="submit" disabled={pending}>{pending ? 'Saving…' : yes}</Button></DialogFooter>
+        <DialogFooter><Button type="submit" disabled={pending}>{pending ? busy : yes}</Button></DialogFooter>
       </FieldGroup>
     </form>
   );
@@ -53,9 +53,9 @@ export function ChangePassword() {
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild><Button type="button" variant="outline" size="sm" className="max-md:h-10">Change</Button></DialogTrigger>
       <DialogContent className={BOX}>
-        <DialogHeader><DialogTitle>Change your password</DialogTitle><DialogDescription>You stay signed in here. Every other device has to sign in again.</DialogDescription></DialogHeader>
+        <DialogHeader><DialogTitle>Change your password</DialogTitle><DialogDescription>You stay signed in here. Every other device has to sign in again, and passkeys keep working.</DialogDescription></DialogHeader>
         <Form action={changePasswordAction} yes="Change password" done="Password changed. Other devices are signed out." onDone={() => setOpen(false)}>
-          <Known code="Code from your authenticator app" />
+          <Known password="Your password now" code="Code from your authenticator app" />
           <Field>
             <FieldLabel htmlFor="new-password">New password</FieldLabel>
             <PasswordInput id="new-password" name="new-password" autoComplete="new-password" minLength={8} what="new password" />

@@ -1,14 +1,15 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
-import { LoginForm } from '@/components/LoginForm';
 import { LoginHelp } from '@/components/LoginHelp';
 import { Logo } from '@/components/Logo';
+import { SignIn } from '@/components/SignIn';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { getOwner, isSignedIn } from '@/lib/auth';
 import { DEMO, installable } from '@/lib/config';
 import { hasDatabase } from '@/lib/db';
 import { mailPath } from '@/lib/links';
+import { hasPasskey } from '@/lib/passkeys';
 import { getSettings } from '@/lib/settings';
 
 export const metadata: Metadata = { title: 'Sign in', ...installable };
@@ -31,7 +32,7 @@ export default async function LoginPage({ searchParams }: PageProps<'/login'>) {
       <Card className="w-full max-w-100 gap-5 sm:py-8">
         <CardHeader className="sm:px-8"><CardTitle><h1 className="text-xl tracking-tight">Sign in to your mail</h1></CardTitle></CardHeader>
         <CardContent className="grid gap-5 sm:px-8">
-          <LoginForm askCode={!!owner.secret || owner.made === 'setup' || !!process.env.VERCEL} to={to} />
+          <SignIn passkey={await hasPasskey()} askCode={!!owner.secret || owner.made === 'setup' || !!process.env.VERCEL} to={to} />
           <LoginHelp vercel={!!process.env.VERCEL} />
         </CardContent>
       </Card>

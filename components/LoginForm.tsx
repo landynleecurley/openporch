@@ -1,7 +1,7 @@
 'use client';
 
 import { useActionState, useEffect, useRef, useState } from 'react';
-import { CircleAlert, LoaderCircle } from 'lucide-react';
+import { CircleAlert, Info, LoaderCircle } from 'lucide-react';
 import { type FormState, signInAction } from '@/app/actions';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -12,7 +12,8 @@ import { PasswordInput } from './PasswordInput';
 // Android may offer to install the app while you're still here.
 import './install';
 
-export function LoginForm({ askCode, to }: { askCode: boolean; to: string }) {
+/** `note` says why you're here, when a passkey didn't work. */
+export function LoginForm({ askCode, to, note }: { askCode: boolean; to: string; note?: string }) {
   const form = useRef<HTMLFormElement>(null);
   const passwordBox = useRef<HTMLInputElement>(null);
   const busy = useRef(false);
@@ -38,6 +39,7 @@ export function LoginForm({ askCode, to }: { askCode: boolean; to: string }) {
     }}>
       <input type="hidden" name="to" value={to} />
       <FieldGroup className="gap-5">
+        {note && !state?.error && <Alert role="status"><Info /><AlertDescription>{note}</AlertDescription></Alert>}
         {wrong && <Alert variant="destructive" className="border-destructive/30 bg-destructive/5"><CircleAlert /><AlertDescription>{state.error}</AlertDescription></Alert>}
         <Field data-invalid={wrong || undefined}>
           <FieldLabel htmlFor="password">Password</FieldLabel>

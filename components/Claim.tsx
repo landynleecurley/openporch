@@ -60,7 +60,7 @@ function Password({ settingsKey, code }: { settingsKey: string; code: Code }) {
         <Field>
           <FieldLabel htmlFor="code">The 6 digits it shows</FieldLabel>
           <CodeInput id="code" name="code" />
-          <FieldDescription>You&apos;ll need your password and a new code each time you sign in.</FieldDescription>
+          <FieldDescription>You&apos;ll need your password and a new code each time you sign in, until you add a passkey in Settings.</FieldDescription>
         </Field>
         {state?.error && !pending && <FieldError>{state.error}</FieldError>}
         <Button type="submit" className="max-sm:h-11" disabled={pending}>{pending ? 'Saving…' : 'Save and sign in'}</Button>

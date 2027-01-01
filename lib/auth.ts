@@ -75,7 +75,7 @@ async function tooMany(): Promise<{ ip: string; stop: boolean }> {
 const TOO_MANY = 'Too many tries. Wait 15 minutes.';
 
 /** Whether someone knows the password and has the authenticator app. */
-async function prove(password: string, code: string): Promise<{ error: string } | { ip: string }> {
+export async function prove(password: string, code: string): Promise<{ error: string } | { ip: string }> {
   const owner = await getOwner();
   // On the internet both are required: this mailbox can reset other accounts.
   if (!owner || (owner.made === 'env' && !owner.secret && process.env.VERCEL)) return { error: "Sign-in isn't set up yet." };
@@ -169,7 +169,7 @@ export async function changeOwner(password: string, code: string, next: { passwo
 
 export type Device = { id: string; device: string; place: string; since: number | null; seen: number | null; here: boolean };
 
-const mySession = async () => sha256((await cookies()).get(SESSION)?.value ?? '');
+export const mySession = async () => sha256((await cookies()).get(SESSION)?.value ?? '');
 
 /** Everywhere you're signed in, this device first. */
 export const getDevices = async () => query<Device>(
@@ -194,7 +194,7 @@ function placeOf(h: Headers): string {
   }
 }
 
-async function openSession(): Promise<void> {
+export async function openSession(): Promise<void> {
   const h = await headers();
   await query('DELETE FROM sessions WHERE expires_at < now()');
   const token = randomBytes(32).toString('base64url');

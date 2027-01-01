@@ -28,7 +28,7 @@ A full mail app, with keyboard shortcuts for most of it (press `?`).
 - **Finding:** search words, such as `from:ann has:attachment before:2026/01/31`, or a form that writes them for you. Filters use the same words to label, archive, star or delete new mail.
 - **Writing:** formatting, pictures, attachments, drafts that save themselves, signatures, templates, undo send, scheduled send and vacation replies.
 - **Several addresses:** see them together, or one at a time. `/mail/inbox` is everything, and `/mail/u/0/inbox` is your first address.
-- **Settings with a search:** add your logo and photo, change your password or authenticator app, see and sign out devices, edit filters and templates, block a sender or a whole domain, check that each domain is set up right, and download all your mail as one `.mbox` file.
+- **Settings with a search:** add your logo and photo, add passkeys, change your password or authenticator app, see and sign out devices, edit filters and templates, block a sender or a whole domain, check that each domain is set up right, and download all your mail as one `.mbox` file.
 - **On any screen:** light and dark, phone to desktop. You can add it to your phone's home screen, and it can open email links from other sites.
 
 Not included: video calls, chat, file storage, AI writing, spam detection that learns, confidential mode, and working offline.
@@ -79,6 +79,10 @@ On your own computer you only need `SETTINGS_KEY` in `.env.local`. The mail is t
 
 You can also choose the password in a terminal. `npm run password` prints a password hash, an authenticator key and a settings key to add to your host. If the folder is linked to a Vercel project, `npm run password -- --vercel` saves them there for you.
 
+### Passkeys
+
+Once you're in, add a passkey under Settings > Password and security. You then sign in with your fingerprint, face or screen lock. If that fails, or you're on a device without it, use your password and code. A passkey only works on the address you made it on, so add another one if you move your copy to a different domain. Lost a device? Remove its passkey in the same place.
+
 ### If you can't sign in
 
 If only the code isn't accepted, wait for the next one and check that your phone sets its clock by itself.
@@ -93,7 +97,7 @@ What you set this way wins over what the guide saved.
 
 ### What's kept secret
 
-The email token and the authenticator key are encrypted with `SETTINGS_KEY` before they're saved, and the password is hashed. If `SETTINGS_KEY` changes, neither can be read again. The receiving key is shown once and only its hash is kept. Anyone who has that key can add mail to your inbox, so use a different one for each copy.
+The email token and the authenticator key are encrypted with `SETTINGS_KEY` before they're saved, and the password is hashed. For a passkey only its public half is saved, which can't sign anyone in. If `SETTINGS_KEY` changes, neither can be read again. The receiving key is shown once and only its hash is kept. Anyone who has that key can add mail to your inbox, so use a different one for each copy.
 
 ## Updating
 
