@@ -131,6 +131,7 @@ export function Message({ message: m, folded, all, foldable, names, spam, onRepl
               {!m.outgoing && (
                 <>
                   <DropdownMenuItem onSelect={() => router.push(`/mail/settings/filters?filter=${encodeURIComponent(`from:${m.fromAddr}`)}`)}>Filter messages like this</DropdownMenuItem>
+                  <DropdownMenuItem onSelect={() => onMove(spam ? 'inbox' : 'spam')}>{spam ? 'Not spam' : 'Report spam'}</DropdownMenuItem>
                   <DropdownMenuItem onSelect={() => void block()}><span className="truncate">Block {m.fromAddr}</span></DropdownMenuItem>
                 </>
               )}

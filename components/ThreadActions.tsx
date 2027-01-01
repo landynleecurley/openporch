@@ -49,7 +49,7 @@ export function ThreadActions({ thread: t, back, onPrint }: { thread: ThreadRow;
       <DropdownMenu>
         <DropdownMenuTrigger asChild><Tool label="More" disabled={busy}><EllipsisVertical /></Tool></DropdownMenuTrigger>
         <DropdownMenuContent align="end">
-          {!bin && <DropdownMenuItem className="sm:hidden" onSelect={() => mail.act([id], 'spam')}>Report spam</DropdownMenuItem>}
+          {!bin && <DropdownMenuItem onSelect={() => mail.act([id], 'spam')}>Report spam</DropdownMenuItem>}
           <DropdownMenuItem onSelect={() => mail.act([id], t.muted ? 'unmute' : 'mute')}>{t.muted ? 'Unmute' : 'Mute'}</DropdownMenuItem>
           <DropdownMenuItem onSelect={onPrint}>Print</DropdownMenuItem>
           <DropdownMenuItem onSelect={() => router.push(`/mail/settings/filters?filter=${encodeURIComponent(`from:${t.who.includes(' ') ? `"${t.who}"` : t.who}`)}`)}>Filter messages like this</DropdownMenuItem>
