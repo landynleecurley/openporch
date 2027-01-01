@@ -19,8 +19,13 @@ export const viewport: Viewport = { themeColor: '#f1f0ea' };
 // Who is asking decides, so it can't be settled while building.
 export const dynamic = 'force-dynamic';
 
-/** Visitors get the landing page when there is a demo to send them to. A private copy goes straight to the mail. */
+/**
+ * Visitors get the landing page when there is a demo to send them to. A private copy goes straight to the mail.
+ * The demo shows it too when OWNER_URL says where its owner signs in.
+ */
 export default async function Home() {
+  const owner = process.env.OWNER_URL?.replace(/\/+$/, '');
+  if (DEMO && owner) return <Landing demo="/demo" signIn={`${owner}/login`} />;
   const demo = process.env.DEMO_URL;
   if (DEMO || !demo || (await isSignedIn())) redirect('/mail/inbox');
   return <Landing demo={demo} />;
